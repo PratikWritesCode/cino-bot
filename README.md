@@ -6,8 +6,8 @@ Cino Bot is a TypeScript Discord bot for movie and TV lookups, trailers, and reg
 
 1. Install Node.js **24.17.0 or later**, then run `npm ci` from the project folder.
 2. Create an app in the [Discord Developer Portal](https://discord.com/developers/applications). Install it in your server with the `bot` and `applications.commands` scopes. Give the bot permission to send messages and embed links.
-3. Copy [`.env.example`](.env.example) to `.env` and fill in the three required values below. Keep `.env` local because it contains credentials.
-4. Run `npm run register:global`, then `npm run dev`. Try `/help` in Discord. Dev mode restarts the bot when source files change.
+3. Keep production settings in `.env`, using [`.env.example`](.env.example) as a template if needed. For local testing, copy the template to `.env.test` and fill in the three required values below using the test bot's token and application ID. You can use the same TMDB token in both files. Git ignores both credential files.
+4. Run `npm run register:global`, then `npm run dev`. Try `/help` in the test server. Dev mode restarts the bot when source files change.
 
 | Environment variable | Value |
 | --- | --- |
@@ -35,11 +35,17 @@ Watch listings default to India. Add a two-letter country code, such as `/movie 
 ## Enable Cine Coins
 
 1. In MongoDB Atlas, create a database user with `readWrite` access to `film_cord` and allow the bot host's public IP in the project IP access list. Copy the Node.js driver URI from **Connect → Drivers**. [Atlas setup guide](https://www.mongodb.com/docs/atlas/driver-connection/)
-2. Set `ECONOMY_GUILD_ID` and `MONGODB_URI` in `.env`. Run `npm run register:economy`, then restart the bot. It connects to MongoDB at startup and creates `film_cord.economy_wallets` on the first successful claim.
+2. Set `ECONOMY_GUILD_ID` and `MONGODB_URI` in the file for the bot you want to enable it on. Run the matching economy registration command below, then restart that bot. It connects to MongoDB at startup and creates `film_cord.economy_wallets` on the first successful claim.
 
 ## Development
 
-Run `npm run typecheck` to check TypeScript or `npm run build` followed by `npm start` to run the compiled bot. Rerun the matching registration script when a slash command definition changes. `register:global` replaces the app's global command list, and `register:economy` registers `/economy` in the configured server.
+| Action | Test bot (`.env.test`) | Production bot (`.env` or deployment environment) |
+| --- | --- | --- |
+| Run the bot | `npm run dev` | `npm run build`, then `npm start` |
+| Register global commands | `npm run register:global` | `npm run register:global:prod` |
+| Register `/economy` in the configured server | `npm run register:economy` | `npm run register:economy:prod` |
+
+Test commands read bot settings exclusively from `.env.test`. Run `npm run typecheck` to check TypeScript. Rerun the matching registration script when a slash command definition changes. Global registration replaces the selected application's global command list.
 
 - [`src/discord/`](src/discord/) dispatches interactions and shares command definitions with the registration scripts.
 - [`src/modules/`](src/modules/) groups commands by feature, and [`src/infrastructure/`](src/infrastructure/) holds the TMDB client and MongoDB connection.

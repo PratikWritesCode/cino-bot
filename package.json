@@ -7,12 +7,14 @@
     "node": ">=24.17.0"
   },
   "scripts": {
-    "dev": "node --env-file-if-exists=.env --import tsx --watch src/index.ts",
+    "dev": "node --import tsx --watch src/index.ts --test-bot",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "start": "node --env-file-if-exists=.env dist/index.js",
-    "register:global": "node --env-file-if-exists=.env --import tsx src/scripts/register-commands.ts",
-    "register:economy": "node --env-file-if-exists=.env --import tsx src/scripts/register-economy.ts"
+    "register:global": "node --import tsx src/scripts/register-commands.ts --test-bot",
+    "register:economy": "node --import tsx src/scripts/register-economy.ts --test-bot",
+    "register:global:prod": "node --env-file-if-exists=.env --import tsx src/scripts/register-commands.ts",
+    "register:economy:prod": "node --env-file-if-exists=.env --import tsx src/scripts/register-economy.ts"
   },
   "dependencies": {
     "discord.js": "^14.28.1",
