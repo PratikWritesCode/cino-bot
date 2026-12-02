@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { defaultWatchRegion, type TitleDetails, type TitleSearch, type WatchOptions } from "../../modules/entertainment/services/title-search.js";
 
 interface SearchResult {
@@ -96,27 +97,34 @@ export function createTmdbSearch(token: string): TitleSearch {
     const url = new URL(`https://api.themoviedb.org/3/${path}`);
     url.search = new URLSearchParams({ language: "en-US", ...parameters }).toString();
     const signal = AbortSignal.timeout(5000);
+    const headers = { Authorization: `Bearer ${token}`, Accept: "application/json" };
 
-    const response = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-      signal,
-    }).catch((error: unknown) => {
-      const codes = [...new Set(networkErrorCodes(error))].join(", ");
-      const reason = signal.aborted ? "timed out" : "could not connect";
-      throw new Error(`${operation} ${reason}${codes ? ` (${codes})` : ""}.`, { cause: error });
-    });
+    for (let attempt = 1; ; attempt++) {
+      let response: Response | undefined;
+      try {
+        response = await fetch(url, { headers, signal });
+        if (response.ok) {
+          return await response.json();
+        }
+      } catch (error) {
+        const codes = new Set(networkErrorCodes(error));
+        if (attempt < 3 && !signal.aborted && codes.has("ECONNRESET")) {
+          await delay(250 * attempt);
+          continue;
+        }
 
-    if (!response.ok) {
+        const reason = response
+          ? (signal.aborted ? "timed out reading the response" : "could not read the JSON response")
+          : (signal.aborted ? "timed out" : "could not connect");
+        const suffix = codes.size ? ` (${[...codes].join(", ")})` : "";
+        throw new Error(`${operation} ${reason}${suffix}.`, { cause: error });
+      }
+
       const hint = response.status === 401
         ? " Check that TMDB_READ_ACCESS_TOKEN contains the API Read Access Token."
         : "";
       throw new Error(`${operation} returned HTTP ${response.status}.${hint}`);
     }
-
-    return response.json().catch((error: unknown) => {
-      const reason = signal.aborted ? "timed out reading the response" : "could not read the JSON response";
-      throw new Error(`${operation} ${reason}.`, { cause: error });
-    });
   }
 
   return async (mediaType, query, region = defaultWatchRegion) => {
