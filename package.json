@@ -1,0 +1,26 @@
+{
+  "name": "cino-bot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.17.0"
+  },
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env --import tsx --watch src/index.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "start": "node --env-file-if-exists=.env dist/index.js",
+    "register:global": "node --env-file-if-exists=.env --import tsx src/scripts/register-commands.ts",
+    "register:economy": "node --env-file-if-exists=.env --import tsx src/scripts/register-economy.ts"
+  },
+  "dependencies": {
+    "discord.js": "^14.28.1",
+    "mongodb": "^7.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "^4.20.0",
+    "typescript": "~5.9.3"
+  }
+}
