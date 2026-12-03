@@ -12,6 +12,8 @@ interface SearchResult {
   vote_average?: number;
   vote_count?: number;
   poster_path?: string | null;
+  imdb_id?: string | null;
+  external_ids?: { imdb_id?: string | null };
 }
 
 interface SearchPage {
@@ -28,8 +30,6 @@ interface TmdbWatchOptions {
 }
 
 interface TmdbDetails extends SearchResult {
-  imdb_id?: string | null;
-  external_ids?: { imdb_id?: string | null };
   genres?: { name?: string }[];
   runtime?: number;
   number_of_seasons?: number;
@@ -97,6 +97,11 @@ function networkErrorCodes(error: unknown): string[] {
   return codes;
 }
 
+function imdbIdFrom(result: SearchResult): string | undefined {
+  return [result.external_ids?.imdb_id, result.imdb_id]
+    .find((id): id is string => typeof id === "string" && /^tt\d{7,}$/.test(id));
+}
+
 function summarizeTitle(result: SearchResult, mediaType: MediaType): TitleSummary | null {
   const isMovie = mediaType === "movie";
   const title = isMovie ? result.title : result.name;
@@ -105,7 +110,7 @@ function summarizeTitle(result: SearchResult, mediaType: MediaType): TitleSummar
     return null;
   }
   const date = isMovie ? result.release_date : result.first_air_date;
-  return { id: result.id, mediaType, name, year: date?.match(/^\d{4}(?=-)/)?.[0] ?? null };
+  return { id: result.id, mediaType, name, year: date?.match(/^\d{4}(?=-)/)?.[0] ?? null, imdbId: imdbIdFrom(result) };
 }
 
 function titleResult(summary: TitleSummary, result: SearchResult, details: TmdbDetails | null, region: string): TitleResult {
@@ -113,8 +118,6 @@ function titleResult(summary: TitleSummary, result: SearchResult, details: TmdbD
   const titleData = details ?? result;
   const date = titleData[dateField] || result[dateField];
   const poster = titleData.poster_path || result.poster_path;
-  const imdbId = [details?.external_ids?.imdb_id, details?.imdb_id]
-    .find((id): id is string => typeof id === "string" && /^tt\d{7,}$/.test(id));
   return {
     id: summary.id,
     name: summary.name,
@@ -123,7 +126,7 @@ function titleResult(summary: TitleSummary, result: SearchResult, details: TmdbD
     rating: (titleData.vote_count ?? result.vote_count ?? 0) > 0 ? titleData.vote_average ?? result.vote_average ?? null : null,
     posterUrl: poster ? `https://image.tmdb.org/t/p/w500${poster}` : null,
     detailsUrl: tmdbTitleUrl(summary.mediaType, summary.id),
-    imdbId,
+    imdbId: imdbIdFrom(titleData) ?? summary.imdbId,
     details: details ? mapDetails(details, date, region) : undefined,
   };
 }
@@ -239,7 +242,7 @@ export function createTmdbClient(token: string): EntertainmentServices & TitleDi
     },
     async getTitleSummary(mediaType, id) {
       const operation = `TMDB ${mediaType} details`;
-      const result = await request(`${mediaType}/${id}`, {}, operation) as SearchResult | null;
+      const result = await request(`${mediaType}/${id}`, { append_to_response: "external_ids" }, operation) as SearchResult | null;
       const summary = result?.id === id ? summarizeTitle(result, mediaType) : null;
       if (!summary) throw new Error(`${operation} returned an invalid title.`);
       return summary;

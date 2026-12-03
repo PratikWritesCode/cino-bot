@@ -7,6 +7,7 @@ export interface TitleSummary {
   mediaType: MediaType;
   name: string;
   year: string | null;
+  imdbId?: string;
 }
 
 export const defaultWatchRegion = { code: "US", name: "United States" } as const;

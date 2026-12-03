@@ -1,11 +1,28 @@
 import { escapeMarkdown, SlashCommandBuilder, time, TimestampStyles, type InteractionEditReplyOptions } from "discord.js";
 import type { Command } from "../../discord/command.js";
 import { createEmbed } from "../../helpers/create-embed.js";
-import { tmdbTitleUrl } from "../entertainment/services/title-search.js";
+import type { TitleSummary } from "../entertainment/services/title-search.js";
 import { createTitlePicker, createWatchlistPagination, titleLabel } from "./components.js";
 import { watchlistNames, watchlists, watchlistUnavailable, type Watchlist, type WatchlistServices, type WatchlistStore } from "./watchlist.js";
 
 const titlesPerPage = 10;
+
+function imdbWatchlistUrl(title: TitleSummary): string {
+  if (title.imdbId && /^tt\d{7,}$/.test(title.imdbId)) {
+    return `https://www.imdb.com/title/${title.imdbId}/`;
+  }
+
+  const url = new URL("https://www.imdb.com/find/");
+  let query = "";
+  // Long URL-encoded titles must still fit on a ten-title Discord page.
+  for (const character of title.name) {
+    const nextQuery = query + character;
+    if (new URLSearchParams({ q: nextQuery }).toString().length > 145) break;
+    query = nextQuery;
+  }
+  url.search = new URLSearchParams({ q: query, s: "tt" }).toString();
+  return url.href;
+}
 
 export async function renderWatchlist(
   store: WatchlistStore,
@@ -23,9 +40,13 @@ export async function renderWatchlist(
     return renderWatchlist(store, userId, list, 0, viewerId);
   }
   const rows = titles.map((title, index) => {
-    const label = escapeMarkdown(titleLabel(title).slice(0, 130)).replaceAll("[", "\\[").replaceAll("]", "\\]");
+    const label = escapeMarkdown(titleLabel(title).slice(0, 130))
+      .replaceAll("[", "\\[")
+      .replaceAll("]", "\\]")
+      .slice(0, 150)
+      .replace(/\\+$/, "");
     const type = title.mediaType === "movie" ? "Movie" : "TV show";
-    const row = `**${offset + index + 1}.** [${label}](${tmdbTitleUrl(title.mediaType, title.id)}) · ${type}`;
+    const row = `**${offset + index + 1}.** [${label}](${imdbWatchlistUrl(title)}) · ${type}`;
     if (list !== "watched") return row;
 
     const date = title.watchedAt ? time(title.watchedAt, TimestampStyles.LongDate) : "Date unavailable";
