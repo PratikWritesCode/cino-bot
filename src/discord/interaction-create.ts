@@ -1,20 +1,27 @@
 import type { Interaction } from "discord.js";
 import { economyCommands } from "../modules/economy/index.js";
+import { TitleServiceUnavailableError } from "../modules/entertainment/services/title-search.js";
 import { handleHelpButton } from "../modules/help/index.js";
+import { watchlistPrefix } from "../modules/watchlist/components.js";
+import { handleWatchlistInteraction } from "../modules/watchlist/interactions.js";
 import { commandsByName, getHelpSections, type CommandServices } from "./command-registry.js";
 
 export async function handleInteraction(
   interaction: Interaction,
   services: CommandServices,
 ): Promise<void> {
-  if (!interaction.isButton() && !interaction.isChatInputCommand()) {
+  if (!interaction.isButton() && !interaction.isStringSelectMenu() && !interaction.isChatInputCommand()) {
     return;
   }
 
   try {
     const economy = services.economy?.guildId === interaction.guildId ? services.economy : undefined;
-    if (interaction.isButton()) {
-      await handleHelpButton(interaction, getHelpSections(Boolean(economy)));
+    if (!interaction.isChatInputCommand()) {
+      if (interaction.customId.startsWith(watchlistPrefix)) {
+        await handleWatchlistInteraction(interaction, services);
+      } else if (interaction.isButton()) {
+        await handleHelpButton(interaction, getHelpSections(Boolean(economy)));
+      }
       return;
     }
 
@@ -36,7 +43,9 @@ export async function handleInteraction(
   } catch (error) {
     console.error("Interaction failed.", error instanceof Error ? error.message : "");
 
-    const content = "Cino Bot couldn't complete that request. Try again in a moment.";
+    const content = error instanceof TitleServiceUnavailableError
+      ? "TMDB is temporarily unavailable for title lookups."
+      : "Cino Bot couldn't complete that request. Try again in a moment.";
     if (interaction.replied) {
       await interaction.followUp({ content });
     } else if (interaction.deferred) {

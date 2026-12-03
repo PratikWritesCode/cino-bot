@@ -1,27 +1,15 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, escapeMarkdown, type InteractionEditReplyOptions } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, escapeMarkdown, type ChatInputCommandInteraction, type InteractionEditReplyOptions } from "discord.js";
 import { createEmbed } from "../../../helpers/create-embed.js";
-import type { MediaType, TitleResult, WatchOptions } from "../services/title-search.js";
+import { createWatchlistButton } from "../../watchlist/components.js";
+import { defaultWatchRegion, type LetterboxdLookup, type MediaType, type TitleResult } from "../services/title-search.js";
+import { createWatchField } from "./watch-providers.js";
 
-function formatWatchOptions(watch: WatchOptions | null): string {
-  if (!watch) {
-    return "Watch listings unavailable.";
-  }
-
-  const categories = [
-    { label: "Subscription", names: watch.subscription },
-    { label: "Free / with ads", names: watch.free },
-    { label: "Rent", names: watch.rent },
-    { label: "Buy", names: watch.buy },
-  ];
-  const rows = categories.filter(({ names }) => names.length).map(({ label, names }) => {
-    const visible = names.slice(0, 4).map((name) => escapeMarkdown(name).slice(0, 45));
-    const remaining = names.length - visible.length;
-    return `**${label}** · ${visible.join(", ")}${remaining ? ` +${remaining} more` : ""}`;
-  });
-  return rows.join("\n") || "No providers listed for this region.";
-}
-
-function createTitleEmbed(mediaType: MediaType, result: TitleResult, regionName: string) {
+function createTitleEmbed(
+  mediaType: MediaType,
+  result: TitleResult,
+  regionName: string,
+  findEmoji: (name: string) => string | undefined,
+) {
   const name = escapeMarkdown(result.name);
   const title = result.year ? `${name} (${result.year})` : name;
   const embed = createEmbed(title.slice(0, 256))
@@ -54,7 +42,20 @@ function createTitleEmbed(mediaType: MediaType, result: TitleResult, regionName:
     for (const { name, names } of [{ name: "Genres", names: details.genres }, credits, { name: "Cast", names: details.cast }]) {
       if (names.length) embed.addFields({ name, value: names.map((entry) => escapeMarkdown(entry)).join(", ").slice(0, 500) });
     }
-    embed.addFields({ name: `Where to watch · ${regionName}`, value: formatWatchOptions(details.watch) });
+    embed.addFields(createWatchField(details.watch, regionName, findEmoji));
+  }
+
+  const links: string[] = [];
+  if (result.imdbId) {
+    const emoji = findEmoji("fc_imdb");
+    links.push(`${emoji ? `${emoji} ` : ""}[IMDb](https://www.imdb.com/title/${result.imdbId}/)`);
+  }
+  if (result.letterboxdUrl) {
+    const emoji = findEmoji("fc_letterboxd");
+    links.push(`${emoji ? `${emoji} ` : ""}[Letterboxd](${result.letterboxdUrl})`);
+  }
+  if (links.length) {
+    embed.addFields({ name: "External links", value: links.join(" · ") });
   }
 
   if (result.posterUrl) {
@@ -63,17 +64,40 @@ function createTitleEmbed(mediaType: MediaType, result: TitleResult, regionName:
   return embed;
 }
 
-export function createTitleReply(mediaType: MediaType, result: TitleResult, regionName: string): InteractionEditReplyOptions {
+export function createTitleReply(
+  mediaType: MediaType,
+  result: TitleResult,
+  regionName: string,
+  findEmoji: (name: string) => string | undefined,
+  watchlistEnabled = false,
+): InteractionEditReplyOptions {
   const buttons: ButtonBuilder[] = [];
   if (result.details?.trailerUrl) {
     buttons.push(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("Watch Trailer").setURL(result.details.trailerUrl));
   }
-  if (result.details?.watch?.url) {
-    buttons.push(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("Where to Watch").setURL(result.details.watch.url));
+  if (watchlistEnabled) {
+    buttons.push(createWatchlistButton(mediaType, result.id));
   }
   return {
-    embeds: [createTitleEmbed(mediaType, result, regionName)],
+    embeds: [createTitleEmbed(mediaType, result, regionName, findEmoji)],
     components: buttons.length ? [new ActionRowBuilder<ButtonBuilder>().addComponents(buttons)] : [],
     allowedMentions: { parse: [] },
   };
+}
+
+export async function renderTitleReply(
+  interaction: Pick<ChatInputCommandInteraction, "client" | "guild">,
+  mediaType: MediaType,
+  result: TitleResult,
+  findLetterboxdUrl: LetterboxdLookup | undefined,
+  watchlistEnabled: boolean,
+): Promise<InteractionEditReplyOptions> {
+  const letterboxdUrl = await findLetterboxdUrl?.(mediaType, result.id, result.imdbId);
+  const applicationEmojis = interaction.client.application.emojis.cache;
+  const guildEmojis = interaction.guild?.emojis.cache;
+  return createTitleReply(mediaType, { ...result, letterboxdUrl }, defaultWatchRegion.name, (name) => {
+    const emoji = applicationEmojis.find((emoji) => emoji.name === name)
+      ?? guildEmojis?.find((emoji) => emoji.name === name && emoji.available !== false);
+    return emoji?.toString();
+  }, watchlistEnabled);
 }

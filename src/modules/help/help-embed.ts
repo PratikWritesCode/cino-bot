@@ -1,6 +1,7 @@
 import { ApplicationCommandOptionType } from "discord.js";
 import type { CommandInfo } from "../../discord/command.js";
 import { createEmbed } from "../../helpers/create-embed.js";
+import { defaultWatchRegion } from "../entertainment/services/title-search.js";
 
 export interface HelpSection {
   readonly title: string;
@@ -28,7 +29,7 @@ export function createHelpEmbed(section: HelpSection, page: number, total: numbe
     .setFooter({ text: `Command guide · Page ${page + 1} of ${total}` });
 
   if (section.tmdbCredits) {
-    embed.setDescription("Watch listings default to India. Add `region:US` or another two-letter country code to see listings elsewhere.")
+    embed.setDescription(`Watch listings show availability in the ${defaultWatchRegion.name}.`)
       .setThumbnail("https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/Tmdb.new.logo.svg/330px-Tmdb.new.logo.svg.png")
       .addFields({
         name: "Credits",

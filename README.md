@@ -1,6 +1,6 @@
 # Cino Bot
 
-Cino Bot is a TypeScript Discord bot for movie and TV lookups, trailers, and regional streaming listings. Its optional **Cine Coins** economy gives each server member a wallet.
+Cino Bot is a TypeScript Discord bot for movie and TV lookups, trailers, regional streaming listings, and personal watchlists. Its optional **Cine Coins** economy gives each server member a wallet.
 
 ## Quick start
 
@@ -15,7 +15,7 @@ Cino Bot is a TypeScript Discord bot for movie and TV lookups, trailers, and reg
 | `DISCORD_APPLICATION_ID` | The **Application ID** from **General Information** |
 | `TMDB_READ_ACCESS_TOKEN` | The [TMDB API Read Access Token](https://developer.themoviedb.org/docs/authentication-application) |
 | `ECONOMY_GUILD_ID` | Optional. The Discord server ID for `/economy` |
-| `MONGODB_URI` | Required when `ECONOMY_GUILD_ID` is set. The MongoDB connection string |
+| `MONGODB_URI` | MongoDB connection string. Required for watchlists and when `ECONOMY_GUILD_ID` is set. |
 
 ## Commands
 
@@ -25,12 +25,16 @@ Cino Bot is a TypeScript Discord bot for movie and TV lookups, trailers, and reg
 | `/ping` | Check that the bot is online. |
 | `/movie title:Arrival` | Show movie details, cast, a trailer, and watch listings when available. |
 | `/tv title:Severance` | Show series details, cast, a trailer, and watch listings when available. |
+| `/favourites`, `/watching`, `/wishlist`, `/watched` | Show your list in the channel. Use the optional `user` field to view someone else's list. |
+| `/wishlist add:Arrival` | Pick a movie or TV show from up to seven results and save it. All four list commands accept `add`. |
 | `/economy daily` | Claim 100 Cine Coins every 24 hours. |
 | `/economy shift` | Claim 25 Cine Coins every hour. |
 | `/economy balance` | Show your balance in the channel. |
 | `/economy leaderboard` | See the server's ten highest balances. |
 
-Watch listings default to India. Add a two-letter country code, such as `/movie title:Arrival region:US`, to check another country. This product uses the TMDB API but is not endorsed or certified by TMDB. Watch listings are provided by JustWatch.
+Watch listings show availability in the United States. This product uses the TMDB API but is not endorsed or certified by TMDB. Watch listings are provided by JustWatch.
+
+With `MONGODB_URI` set, **Save to list** appears on movie and TV results. A title can be in Favourites and one of Currently watching, Wishlist, or Watched. Choosing a new viewing status moves the title automatically. Lists, pickers, and save confirmations are public, and only the person who opens a menu can use its controls. Bots connected to the same MongoDB database share watchlists. On startup, the bot copies existing watchlists into `film_cord.watchlist_titles`, keyed by `userId:mediaType:tmdbId`.
 
 ## Enable Cine Coins
 

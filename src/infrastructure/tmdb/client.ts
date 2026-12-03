@@ -1,8 +1,9 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { defaultWatchRegion, type TitleDetails, type TitleSearch, type WatchOptions } from "../../modules/entertainment/services/title-search.js";
+import { defaultWatchRegion, TitleServiceUnavailableError, tmdbTitleUrl, type EntertainmentServices, type MediaType, type TitleDetails, type TitleDiscovery, type TitleResult, type TitleSearch, type TitleSummary, type WatchOptions } from "../../modules/entertainment/services/title-search.js";
 
 interface SearchResult {
   id: number;
+  media_type?: string;
   title?: string;
   name?: string;
   release_date?: string;
@@ -13,16 +14,22 @@ interface SearchResult {
   poster_path?: string | null;
 }
 
+interface SearchPage {
+  results: SearchResult[];
+  total_pages?: number;
+}
+
 interface TmdbWatchOptions {
   flatrate?: { provider_name?: string }[];
   free?: { provider_name?: string }[];
   ads?: { provider_name?: string }[];
   rent?: { provider_name?: string }[];
   buy?: { provider_name?: string }[];
-  link?: string;
 }
 
 interface TmdbDetails extends SearchResult {
+  imdb_id?: string | null;
+  external_ids?: { imdb_id?: string | null };
   genres?: { name?: string }[];
   runtime?: number;
   number_of_seasons?: number;
@@ -48,13 +55,11 @@ function watchOptions(results: Record<string, TmdbWatchOptions> | undefined, reg
 
   const providers = results[region];
   const names = (items: TmdbWatchOptions["flatrate"] = []) => uniqueNames(items.map(({ provider_name }) => provider_name));
-  const link = providers?.link && URL.canParse(providers.link) ? new URL(providers.link) : null;
   return {
     subscription: names(providers?.flatrate),
     free: uniqueNames([...names(providers?.free), ...names(providers?.ads)]),
     rent: names(providers?.rent),
     buy: names(providers?.buy),
-    url: link?.origin === "https://www.themoviedb.org" ? link.href : null,
   };
 }
 
@@ -92,8 +97,39 @@ function networkErrorCodes(error: unknown): string[] {
   return codes;
 }
 
-export function createTmdbSearch(token: string): TitleSearch {
-  async function request(path: string, parameters: Record<string, string>, operation: string): Promise<unknown> {
+function summarizeTitle(result: SearchResult, mediaType: MediaType): TitleSummary | null {
+  const isMovie = mediaType === "movie";
+  const title = isMovie ? result.title : result.name;
+  const name = typeof title === "string" ? title.trim() : "";
+  if (!name || !Number.isSafeInteger(result.id) || result.id < 1) {
+    return null;
+  }
+  const date = isMovie ? result.release_date : result.first_air_date;
+  return { id: result.id, mediaType, name, year: date?.match(/^\d{4}(?=-)/)?.[0] ?? null };
+}
+
+function titleResult(summary: TitleSummary, result: SearchResult, details: TmdbDetails | null, region: string): TitleResult {
+  const dateField = summary.mediaType === "movie" ? "release_date" : "first_air_date";
+  const titleData = details ?? result;
+  const date = titleData[dateField] || result[dateField];
+  const poster = titleData.poster_path || result.poster_path;
+  const imdbId = [details?.external_ids?.imdb_id, details?.imdb_id]
+    .find((id): id is string => typeof id === "string" && /^tt\d{7,}$/.test(id));
+  return {
+    id: summary.id,
+    name: summary.name,
+    year: date?.match(/^\d{4}(?=-)/)?.[0] ?? null,
+    overview: titleData.overview || result.overview || "",
+    rating: (titleData.vote_count ?? result.vote_count ?? 0) > 0 ? titleData.vote_average ?? result.vote_average ?? null : null,
+    posterUrl: poster ? `https://image.tmdb.org/t/p/w500${poster}` : null,
+    detailsUrl: tmdbTitleUrl(summary.mediaType, summary.id),
+    imdbId,
+    details: details ? mapDetails(details, date, region) : undefined,
+  };
+}
+
+export function createTmdbClient(token: string): EntertainmentServices & TitleDiscovery {
+  async function request(path: string, parameters: Record<string, string>, operation: string, allowMissing = false): Promise<unknown> {
     const url = new URL(`https://api.themoviedb.org/3/${path}`);
     url.search = new URLSearchParams({ language: "en-US", ...parameters }).toString();
     const signal = AbortSignal.timeout(5000);
@@ -117,9 +153,17 @@ export function createTmdbSearch(token: string): TitleSearch {
           ? (signal.aborted ? "timed out reading the response" : "could not read the JSON response")
           : (signal.aborted ? "timed out" : "could not connect");
         const suffix = codes.size ? ` (${[...codes].join(", ")})` : "";
-        throw new Error(`${operation} ${reason}${suffix}.`, { cause: error });
+        const message = `${operation} ${reason}${suffix}.`;
+        if (!response || signal.aborted) {
+          throw new TitleServiceUnavailableError(message, { cause: error });
+        }
+        throw new Error(message, { cause: error });
       }
 
+      if (allowMissing && response.status === 404) return null;
+      if (response.status === 429 || response.status >= 500) {
+        throw new TitleServiceUnavailableError(`${operation} returned HTTP ${response.status}.`);
+      }
       const hint = response.status === 401
         ? " Check that TMDB_READ_ACCESS_TOKEN contains the API Read Access Token."
         : "";
@@ -127,51 +171,78 @@ export function createTmdbSearch(token: string): TitleSearch {
     }
   }
 
-  return async (mediaType, query, region = defaultWatchRegion) => {
+  async function fetchDetails(mediaType: MediaType, id: number): Promise<TmdbDetails | null> {
+    const operation = `TMDB ${mediaType} details`;
+    const response = await request(`${mediaType}/${id}`, {
+      append_to_response: "credits,videos,watch/providers,external_ids",
+    }, operation, true) as TmdbDetails | null;
+    if (response && response.id !== id) {
+      throw new Error(`${operation} returned an invalid title.`);
+    }
+    return response;
+  }
+
+  async function search(mediaType: MediaType | "multi", query: string, page = 1): Promise<SearchPage> {
     const operation = `TMDB ${mediaType} search`;
-    const body = await request(`search/${mediaType}`, { query, include_adult: "false" }, operation) as { results?: SearchResult[] } | null;
+    const body = await request(`search/${mediaType}`, {
+      query, include_adult: "false", page: page.toString(),
+    }, operation) as SearchPage | null;
     if (!Array.isArray(body?.results)) {
       throw new Error(`${operation} returned an invalid results list.`);
     }
-    const result = body.results[0];
+    return body;
+  }
+
+  const searchTitle: TitleSearch = async (mediaType, query, region = defaultWatchRegion.code) => {
+    const { results: [result] } = await search(mediaType, query);
     if (!result) {
       return null;
     }
 
-    const title = mediaType === "movie" ? result.title : result.name;
-    const name = typeof title === "string" ? title.trim() : "";
-    if (!name || !Number.isSafeInteger(result.id)) {
-      throw new Error(`${operation} returned an invalid title result.`);
+    const summary = summarizeTitle(result, mediaType);
+    if (!summary) {
+      throw new Error(`TMDB ${mediaType} search returned an invalid title result.`);
     }
 
-    const detailsOperation = `TMDB ${mediaType} details`;
-    const dateField = mediaType === "movie" ? "release_date" : "first_air_date";
-    let titleData = result;
-    let details: TitleDetails | undefined;
     try {
-      const response = await request(`${mediaType}/${result.id}`, {
-        append_to_response: "credits,videos,watch/providers",
-      }, detailsOperation) as TmdbDetails | null;
-      if (response?.id !== result.id) {
-        throw new Error(`${detailsOperation} returned an invalid title.`);
-      }
-      details = mapDetails(response, response[dateField] || result[dateField], region);
-      titleData = response;
+      return titleResult(summary, result, await fetchDetails(mediaType, summary.id), region);
     } catch (error) {
-      console.warn(error instanceof Error ? error.message : `${detailsOperation} could not be loaded.`);
+      console.warn(error instanceof Error ? error.message : `TMDB ${mediaType} details could not be loaded.`);
+      return titleResult(summary, result, null, region);
     }
+  };
 
-    const date = titleData[dateField] || result[dateField];
-    const poster = titleData.poster_path || result.poster_path;
-
-    return {
-      name,
-      year: date?.match(/^\d{4}(?=-)/)?.[0] ?? null,
-      overview: titleData.overview || result.overview || "",
-      rating: (titleData.vote_count ?? result.vote_count ?? 0) > 0 ? titleData.vote_average ?? result.vote_average ?? null : null,
-      posterUrl: poster ? `https://image.tmdb.org/t/p/w500${poster}` : null,
-      detailsUrl: `https://www.themoviedb.org/${mediaType}/${result.id}`,
-      details,
-    };
+  return {
+    searchTitle,
+    async getTitleDetails(mediaType, id) {
+      const details = await fetchDetails(mediaType, id);
+      if (!details) return null;
+      const summary = summarizeTitle(details, mediaType);
+      if (!summary) throw new Error(`TMDB ${mediaType} details returned an invalid title.`);
+      return titleResult(summary, details, details, defaultWatchRegion.code);
+    },
+    async searchCandidates(query) {
+      const summaries = new Map<string, TitleSummary>();
+      for (let page = 1; page <= 3; page++) {
+        const { results, total_pages } = await search("multi", query, page);
+        for (const result of results) {
+          if (result?.media_type !== "movie" && result?.media_type !== "tv") continue;
+          const summary = summarizeTitle(result, result.media_type);
+          if (!summary) continue;
+          const key = `${summary.mediaType}:${summary.id}`;
+          if (!summaries.has(key)) summaries.set(key, summary);
+          if (summaries.size === 7) return [...summaries.values()];
+        }
+        if (page >= (total_pages ?? 1)) break;
+      }
+      return [...summaries.values()];
+    },
+    async getTitleSummary(mediaType, id) {
+      const operation = `TMDB ${mediaType} details`;
+      const result = await request(`${mediaType}/${id}`, {}, operation) as SearchResult | null;
+      const summary = result?.id === id ? summarizeTitle(result, mediaType) : null;
+      if (!summary) throw new Error(`${operation} returned an invalid title.`);
+      return summary;
+    },
   };
 }

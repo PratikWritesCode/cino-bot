@@ -1,11 +1,18 @@
 export type MediaType = "movie" | "tv";
 
-export const defaultWatchRegion = "IN";
+export class TitleServiceUnavailableError extends Error {}
 
-const watchRegionNames = new Intl.DisplayNames(["en"], { type: "region", fallback: "none" });
+export interface TitleSummary {
+  id: number;
+  mediaType: MediaType;
+  name: string;
+  year: string | null;
+}
 
-export function watchRegionName(region: string): string | undefined {
-  return /^[A-Z]{2}$/.test(region) && region !== "ZZ" ? watchRegionNames.of(region) : undefined;
+export const defaultWatchRegion = { code: "US", name: "United States" } as const;
+
+export function tmdbTitleUrl(mediaType: MediaType, id: number): string {
+  return `https://www.themoviedb.org/${mediaType}/${id}`;
 }
 
 export interface WatchOptions {
@@ -13,7 +20,6 @@ export interface WatchOptions {
   free: string[];
   rent: string[];
   buy: string[];
-  url: string | null;
 }
 
 export interface TitleDetails {
@@ -31,17 +37,28 @@ export interface TitleDetails {
 }
 
 export interface TitleResult {
+  id: number;
   name: string;
   year: string | null;
   overview: string;
   rating: number | null;
   posterUrl: string | null;
   detailsUrl: string;
+  imdbId?: string;
+  letterboxdUrl?: string;
   details?: TitleDetails;
 }
 
 export type TitleSearch = (mediaType: MediaType, query: string, region?: string) => Promise<TitleResult | null>;
+export type LetterboxdLookup = (mediaType: MediaType, id: number, imdbId?: string) => Promise<string | undefined>;
 
 export interface EntertainmentServices {
   searchTitle: TitleSearch;
+  findLetterboxdUrl?: LetterboxdLookup;
+}
+
+export interface TitleDiscovery {
+  searchCandidates(query: string): Promise<TitleSummary[]>;
+  getTitleSummary(mediaType: MediaType, id: number): Promise<TitleSummary>;
+  getTitleDetails(mediaType: MediaType, id: number): Promise<TitleResult | null>;
 }
