@@ -1,8 +1,11 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } from "discord.js";
+import type { HelpSection } from "./help-embed.js";
 
 export const helpButtonId = "cino:help";
+export const helpMenuId = `${helpButtonId}:menu`;
 export const helpPageIdPrefix = `${helpButtonId}:page:`;
 export const helpCategoriesId = `${helpButtonId}:categories`;
+export const helpOverview = "overview";
 
 export function createHelpButton() {
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
@@ -13,32 +16,20 @@ export function createHelpButton() {
   );
 }
 
-export function createHelpCategoryButtons(titles: readonly string[]) {
-  return new ActionRowBuilder<ButtonBuilder>().addComponents(
-    titles.map((title, page) => new ButtonBuilder()
-      .setCustomId(`${helpPageIdPrefix}${page}`)
-      .setLabel(title)
-      .setStyle(ButtonStyle.Primary)),
-  );
-}
-
-export function createHelpPagination(page: number, total: number) {
-  return new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder()
-      .setCustomId(`${helpPageIdPrefix}${page - 1}`)
-      .setLabel("Previous")
-      .setEmoji("◀️")
-      .setStyle(ButtonStyle.Secondary)
-      .setDisabled(page === 0),
-    new ButtonBuilder()
-      .setCustomId(helpCategoriesId)
-      .setLabel("Categories")
-      .setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder()
-      .setCustomId(`${helpPageIdPrefix}${page + 1}`)
-      .setLabel("Next")
-      .setEmoji("▶️")
-      .setStyle(ButtonStyle.Primary)
-      .setDisabled(page === total - 1),
+export function createHelpCategoryMenu(sections: readonly HelpSection[], selected?: string) {
+  return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+    new StringSelectMenuBuilder()
+      .setCustomId(helpMenuId)
+      .setPlaceholder("Choose a command category")
+      .addOptions(
+        { label: "All categories", value: helpOverview, default: selected === undefined },
+        ...sections.map(({ id, title, description, emoji }) => ({
+          label: title,
+          value: id,
+          description,
+          emoji,
+          default: selected === id,
+        })),
+      ),
   );
 }

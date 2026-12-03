@@ -1,7 +1,8 @@
 import type { Interaction } from "discord.js";
 import { economyCommands } from "../modules/economy/index.js";
 import { TitleServiceUnavailableError } from "../modules/entertainment/services/title-search.js";
-import { handleHelpButton } from "../modules/help/index.js";
+import { helpMenuId } from "../modules/help/help-button.js";
+import { handleHelpInteraction } from "../modules/help/index.js";
 import { watchlistPrefix } from "../modules/watchlist/components.js";
 import { handleWatchlistInteraction } from "../modules/watchlist/interactions.js";
 import { commandsByName, getHelpSections, type CommandServices } from "./command-registry.js";
@@ -19,8 +20,8 @@ export async function handleInteraction(
     if (!interaction.isChatInputCommand()) {
       if (interaction.customId.startsWith(watchlistPrefix)) {
         await handleWatchlistInteraction(interaction, services);
-      } else if (interaction.isButton()) {
-        await handleHelpButton(interaction, getHelpSections(Boolean(economy)));
+      } else if (interaction.isButton() || interaction.customId === helpMenuId) {
+        await handleHelpInteraction(interaction, getHelpSections(Boolean(economy)));
       }
       return;
     }

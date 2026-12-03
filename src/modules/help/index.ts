@@ -1,7 +1,7 @@
-import { MessageFlags, SlashCommandBuilder, type ButtonInteraction } from "discord.js";
+import { MessageFlags, SlashCommandBuilder, type ButtonInteraction, type StringSelectMenuInteraction } from "discord.js";
 import type { Command } from "../../discord/command.js";
 import type { EconomyServices } from "../economy/index.js";
-import { createHelpCategoryButtons, createHelpPagination, helpButtonId, helpCategoriesId, helpPageIdPrefix } from "./help-button.js";
+import { createHelpCategoryMenu, helpButtonId, helpCategoriesId, helpMenuId, helpOverview, helpPageIdPrefix } from "./help-button.js";
 import { createHelpCategoriesEmbed, createHelpEmbed, type HelpSection } from "./help-embed.js";
 
 export type HelpSections = readonly [HelpSection, ...HelpSection[]];
@@ -13,47 +13,58 @@ export function createHelpCommand(getSections: (includeEconomy: boolean) => Help
       .setDescription("Browse Cino Bot's commands and examples."),
     example: "/help",
     async execute(interaction, { economy }) {
-      await interaction.reply(renderHelpCategories(getSections(economy?.guildId === interaction.guildId)));
+      await interaction.reply(renderHelp(getSections(economy?.guildId === interaction.guildId)));
     },
   };
 }
 
-function renderHelpCategories(sections: HelpSections) {
+function renderHelp(sections: HelpSections, section?: HelpSection) {
   return {
-    embeds: [createHelpCategoriesEmbed(sections)],
-    components: [createHelpCategoryButtons(sections.map(({ title }) => title))],
+    embeds: [section ? createHelpEmbed(section) : createHelpCategoriesEmbed(sections)],
+    components: [createHelpCategoryMenu(sections, section?.id)],
   };
 }
 
-function renderHelpPage(sections: HelpSections, requestedPage: number) {
-  const page = Math.min(requestedPage, sections.length - 1);
-  return {
-    embeds: [createHelpEmbed(sections[page] ?? sections[0], page, sections.length)],
-    components: [createHelpPagination(page, sections.length)],
-  };
-}
-
-export async function handleHelpButton(interaction: ButtonInteraction, sections: HelpSections): Promise<void> {
-  if (interaction.customId === helpButtonId) {
-    await interaction.reply(renderHelpCategories(sections));
+export async function handleHelpInteraction(
+  interaction: ButtonInteraction | StringSelectMenuInteraction,
+  sections: HelpSections,
+): Promise<void> {
+  if (interaction.isButton() && interaction.customId === helpButtonId) {
+    await interaction.reply(renderHelp(sections));
     return;
   }
-  if (interaction.customId !== helpCategoriesId && !interaction.customId.startsWith(helpPageIdPrefix)) {
+
+  const isCategoryMenu = interaction.isStringSelectMenu() && interaction.customId === helpMenuId;
+  const isLegacyButton = interaction.isButton()
+    && (interaction.customId === helpCategoriesId || interaction.customId.startsWith(helpPageIdPrefix));
+  if (!isCategoryMenu && !isLegacyButton) {
     return;
   }
   if (interaction.message.interactionMetadata?.user.id !== interaction.user.id) {
     await interaction.reply({
-      content: "Only the person who opened this menu can use its buttons. Run `/help` to open your own.",
+      content: "Only the person who opened this guide can use its menu. Run `/help` to open your own.",
       flags: MessageFlags.Ephemeral,
     });
     return;
   }
+
+  if (isCategoryMenu) {
+    const selected = interaction.values[0];
+    const section = sections.find(({ id }) => id === selected);
+    if (!section && selected !== helpOverview) {
+      await interaction.reply({ content: "This category is unavailable.", flags: MessageFlags.Ephemeral });
+      return;
+    }
+    await interaction.update(renderHelp(sections, section));
+    return;
+  }
+
   if (interaction.customId === helpCategoriesId) {
-    await interaction.update(renderHelpCategories(sections));
+    await interaction.update(renderHelp(sections));
     return;
   }
   const target = interaction.customId.slice(helpPageIdPrefix.length);
   if (/^\d+$/.test(target)) {
-    await interaction.update(renderHelpPage(sections, Number(target)));
+    await interaction.update(renderHelp(sections, sections[Math.min(Number(target), sections.length - 1)]));
   }
 }

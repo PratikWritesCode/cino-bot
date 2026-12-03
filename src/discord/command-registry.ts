@@ -20,11 +20,22 @@ export const commandsByName = new Map(commands.map((command) => [command.data.na
 
 export function getHelpSections(includeEconomy: boolean): HelpSections {
   return [
-    { title: "Getting started", description: "Check whether Cino Bot is online or open the command guide.", commands: general },
-    { title: "Movies & TV", description: "Look up titles, find trailers, and see where to watch.", commands: entertainmentCommands, tmdbCredits: true },
-    { title: "Watchlists", description: "Keep personal lists of movies and TV shows, and share them in the channel.", commands: watchlistCommands },
+    {
+      id: "general", title: "Getting started", emoji: "📘",
+      description: "Check whether Cino Bot is online or open the command guide.", commands: general,
+    },
+    {
+      id: "entertainment", title: "Movies & TV", emoji: "🎬",
+      description: "Look up titles, find trailers, and see where to watch.", commands: entertainmentCommands, tmdbCredits: true,
+    },
+    {
+      id: "watchlists", title: "Watchlists", emoji: "📋",
+      description: "Keep personal lists of movies and TV shows, and share them in the channel.",
+      instructions: "Run a list command by itself to see your list. Use `user` to view someone else's or `add` to find and save a title. You can also use **Save to list** on movie and TV results.",
+      commands: watchlistCommands,
+    },
     ...(includeEconomy ? [{
-      title: `${economyCurrencyEmoji} ${economyCurrencyName} economy`,
+      id: "economy", title: `${economyCurrencyName} economy`, emoji: economyCurrencyEmoji,
       description: "Claim rewards, check your balance, and view the server leaderboard.",
       commands: economyCommands,
     }] : []),
