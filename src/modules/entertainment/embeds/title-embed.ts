@@ -1,5 +1,6 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, escapeMarkdown, type ChatInputCommandInteraction, type InteractionEditReplyOptions } from "discord.js";
 import { createEmbed } from "../../../helpers/create-embed.js";
+import { findCustomEmoji } from "../../../helpers/find-custom-emoji.js";
 import { createWatchlistButton } from "../../watchlist/components.js";
 import { defaultWatchRegion, type LetterboxdLookup, type MediaType, type TitleResult } from "../services/title-search.js";
 import { createWatchField } from "./watch-providers.js";
@@ -93,11 +94,6 @@ export async function renderTitleReply(
   watchlistEnabled: boolean,
 ): Promise<InteractionEditReplyOptions> {
   const letterboxdUrl = await findLetterboxdUrl?.(mediaType, result.id, result.imdbId);
-  const applicationEmojis = interaction.client.application.emojis.cache;
-  const guildEmojis = interaction.guild?.emojis.cache;
-  return createTitleReply(mediaType, { ...result, letterboxdUrl }, defaultWatchRegion.name, (name) => {
-    const emoji = applicationEmojis.find((emoji) => emoji.name === name)
-      ?? guildEmojis?.find((emoji) => emoji.name === name && emoji.available !== false);
-    return emoji?.toString();
-  }, watchlistEnabled);
+  return createTitleReply(mediaType, { ...result, letterboxdUrl }, defaultWatchRegion.name,
+    (name) => findCustomEmoji(interaction, name), watchlistEnabled);
 }

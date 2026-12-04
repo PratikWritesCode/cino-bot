@@ -1,4 +1,4 @@
-import { MessageFlags, SlashCommandBuilder, type ButtonInteraction, type StringSelectMenuInteraction } from "discord.js";
+import { MessageFlags, SlashCommandBuilder, type BaseInteraction, type ButtonInteraction, type StringSelectMenuInteraction } from "discord.js";
 import type { Command } from "../../discord/command.js";
 import type { EconomyServices } from "../economy/index.js";
 import { createHelpCategoryMenu, helpButtonId, helpCategoriesId, helpMenuId, helpOverview, helpPageIdPrefix } from "./help-button.js";
@@ -6,14 +6,14 @@ import { createHelpCategoriesEmbed, createHelpEmbed, type HelpSection } from "./
 
 export type HelpSections = readonly [HelpSection, ...HelpSection[]];
 
-export function createHelpCommand(getSections: (includeEconomy: boolean) => HelpSections): Command<{ economy?: EconomyServices }> {
+export function createHelpCommand(getSections: (includeEconomy: boolean, interaction: BaseInteraction) => Promise<HelpSections>): Command<{ economy?: EconomyServices }> {
   return {
     data: new SlashCommandBuilder()
       .setName("help")
       .setDescription("Browse Cino Bot's commands and examples."),
     example: "/help",
     async execute(interaction, { economy }) {
-      await interaction.reply(renderHelp(getSections(economy?.guildId === interaction.guildId)));
+      await interaction.reply(renderHelp(await getSections(economy?.guildId === interaction.guildId, interaction)));
     },
   };
 }

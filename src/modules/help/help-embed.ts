@@ -11,6 +11,7 @@ export interface HelpSection {
   readonly instructions?: string;
   readonly commands: readonly CommandInfo[];
   readonly tmdbCredits?: boolean;
+  readonly compactSubcommands?: boolean;
 }
 
 export function createHelpCategoriesEmbed(sections: readonly HelpSection[]) {
@@ -23,6 +24,9 @@ export function createHelpEmbed(section: HelpSection) {
   const fields = section.commands.flatMap(({ data, example }) => {
     const subcommands = data.toJSON().options?.filter((option) => option.type === ApplicationCommandOptionType.Subcommand);
     if (subcommands?.length) {
+      if (section.compactSubcommands) {
+        return [{ name: "Commands", value: subcommands.map(({ name, description }) => `\`/${data.name} ${name}\` · ${description}`).join("\n") }];
+      }
       return subcommands.map(({ name, description }) => ({ name: `/${data.name} ${name}`, value: description }));
     }
     return [{ name: `/${data.name}`, value: example === `/${data.name}` ? data.description : `${data.description}\n\`${example}\`` }];

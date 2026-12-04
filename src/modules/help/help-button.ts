@@ -1,4 +1,4 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, parseEmoji, StringSelectMenuBuilder } from "discord.js";
 import type { HelpSection } from "./help-embed.js";
 
 export const helpButtonId = "cino:help";
@@ -27,7 +27,7 @@ export function createHelpCategoryMenu(sections: readonly HelpSection[], selecte
           label: title,
           value: id,
           description,
-          emoji,
+          emoji: parseEmoji(emoji) ?? undefined,
           default: selected === id,
         })),
       ),

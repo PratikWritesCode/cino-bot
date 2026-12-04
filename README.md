@@ -27,8 +27,11 @@ Cino Bot is a TypeScript Discord bot for movie and TV lookups, trailers, regiona
 | `/tv title:Severance` | Show series details, cast, a trailer, and watch listings when available. |
 | `/favourites`, `/watching`, `/wishlist`, `/watched` | Show your list in the channel. Use the optional `user` field to view someone else's list. |
 | `/wishlist add:Arrival` | Pick a movie or TV show from up to seven results and save it. All four list commands accept `add`. |
-| `/economy daily` | Claim 100 Cine Coins every 24 hours. |
-| `/economy shift` | Claim 25 Cine Coins every hour. |
+| `/economy daily` | Claim 1,000 Cine Coins every 24 hours. |
+| `/economy shift` | Work an hourly shift to earn job pay and up to 10 XP. |
+| `/economy profile` | See your balance, current job, level, and XP progress. |
+| `/economy jobs` | List studio jobs, their pay, and the levels that unlock them. |
+| `/economy job` | Choose an unlocked job. |
 | `/economy balance` | Show your balance in the channel. |
 | `/economy leaderboard` | See the server's ten highest balances. |
 
@@ -37,6 +40,21 @@ Watch listings show availability in the United States. This product uses the TMD
 With `MONGODB_URI` set, **Save to list** appears on movie and TV results. A title can be in Favourites and one of Currently watching, Wishlist, or Watched. Choosing a new viewing status moves the title automatically. Lists, pickers, and save confirmations are public, and only the person who opens a menu can use its controls. Bots connected to the same MongoDB database share watchlists. On startup, the bot copies existing watchlists into `film_cord.watchlist_titles`, keyed by `userId:mediaType:tmdbId`.
 
 ## Enable Cine Coins
+
+Members start at level 1 as a Production Assistant. Each successful shift earns 10 XP, and every 30 XP adds a level until level 30. At level 30, shifts continue to earn coins. Use `/economy job` to switch to a higher-paying role after unlocking it. Balances, jobs, and XP are tracked per server. Wallets created before job progression keep their balances and cooldowns and start at level 1 with zero XP.
+
+| Studio job | Unlock level | Cine Coins per shift |
+| --- | ---: | ---: |
+| Production Assistant | 1 | 250 |
+| Camera Assistant | 2 | 400 |
+| Camera Operator | 4 | 650 |
+| Film Editor | 7 | 1,000 |
+| Cinematographer | 10 | 1,500 |
+| Director | 15 | 2,250 |
+| Producer | 19 | 3,000 |
+| Executive Producer | 23 | 4,000 |
+| Studio Executive | 27 | 5,250 |
+| Studio Head | 30 | 7,000 |
 
 1. In MongoDB Atlas, create a database user with `readWrite` access to `film_cord` and allow the bot host's public IP in the project IP access list. Copy the Node.js driver URI from **Connect → Drivers**. [Atlas setup guide](https://www.mongodb.com/docs/atlas/driver-connection/)
 2. Set `ECONOMY_GUILD_ID` and `MONGODB_URI` in the file for the bot you want to enable it on. Run the matching economy registration command below, then restart that bot. It connects to MongoDB at startup and creates `film_cord.economy_wallets` on the first successful claim.

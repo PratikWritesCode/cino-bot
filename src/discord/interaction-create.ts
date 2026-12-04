@@ -21,7 +21,7 @@ export async function handleInteraction(
       if (interaction.customId.startsWith(watchlistPrefix)) {
         await handleWatchlistInteraction(interaction, services);
       } else if (interaction.isButton() || interaction.customId === helpMenuId) {
-        await handleHelpInteraction(interaction, getHelpSections(Boolean(economy)));
+        await handleHelpInteraction(interaction, await getHelpSections(Boolean(economy), interaction));
       }
       return;
     }

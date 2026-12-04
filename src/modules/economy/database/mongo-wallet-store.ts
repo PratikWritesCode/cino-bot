@@ -1,23 +1,51 @@
 import { type MongoClient, MongoServerError } from "mongodb";
-import { rewards, type WalletBalance, type WalletClaim, type WalletDocument, type WalletStore } from "../models/wallet.js";
+import { findStudioJob, maxWorkLevel, shiftXp, starterJob, studioJobs, xpForLevel } from "../models/studio-job.js";
+import { rewards, type WalletBalance, type WalletDocument, type WalletStore } from "../models/wallet.js";
+
+const currentWorkXp = { $ifNull: ["$workXp", 0] };
+const remainingWorkXp = { $max: [0, { $subtract: [xpForLevel(maxWorkLevel), currentWorkXp] }] };
+const xpEarned = { $min: [shiftXp, remainingWorkXp] };
+const shiftJob = {
+  $switch: {
+    branches: studioJobs.filter(({ level }) => level > 1).map((job) => ({
+      case: { $and: [{ $eq: ["$jobId", job.id] }, { $gte: [currentWorkXp, xpForLevel(job.level)] }] },
+      then: job,
+    })),
+    default: starterJob,
+  },
+};
 
 export function createMongoWalletStore(client: MongoClient): WalletStore {
   const wallets = client.db("film_cord").collection<WalletDocument>("economy_wallets");
 
   return {
-    async balance(guildId, userId) {
+    async profile(guildId, userId) {
       const wallet = await wallets.findOne({ _id: `${guildId}:${userId}` });
-      return wallet?.balance ?? 0;
+      return {
+        balance: wallet?.balance ?? 0,
+        workXp: wallet?.workXp ?? 0,
+        job: findStudioJob(wallet?.jobId) ?? starterJob,
+      };
+    },
+
+    async selectJob(guildId, userId, job) {
+      const minimumXp = xpForLevel(job.level);
+      const result = await wallets.updateOne({
+        _id: `${guildId}:${userId}`,
+        ...(minimumXp > 0 ? { workXp: { $gte: minimumXp } } : {}),
+      }, { $set: { jobId: job.id } });
+      // A member without a wallet already has the starter job by default.
+      return minimumXp === 0 || result.matchedCount > 0;
     },
 
     async claim({ guildId, userId, kind, interactionId, requestedAt }) {
-      const { amount, cooldownMs } = rewards[kind];
+      const { cooldownMs } = rewards[kind];
+      const isShift = kind === "shift";
       const filter = { _id: `${guildId}:${userId}` };
       const claimField = `claims.${kind}`;
       const storedClaim = `$${claimField}`;
-      const nextClaim: WalletClaim = {
+      const nextClaim = {
         interactionId,
-        amount,
         nextAt: new Date(requestedAt.getTime() + cooldownMs),
       };
       // A missing claim is immediately eligible. Daily and shift use separate fields.
@@ -25,13 +53,19 @@ export function createMongoWalletStore(client: MongoClient): WalletStore {
       const canClaim = { $lte: [storedNextAt, requestedAt] };
       const currentBalance = { $ifNull: ["$balance", 0] };
 
-      // MongoDB checks the cooldown and updates both fields atomically.
+      const amount = isShift ? { $let: { vars: { job: shiftJob }, in: "$$job.pay" } } : rewards.daily.amount;
+      const claim = isShift
+        ? { $let: { vars: { job: shiftJob }, in: { ...nextClaim, amount: "$$job.pay", jobId: "$$job.id", xpEarned } } }
+        : { $literal: { ...nextClaim, amount: rewards.daily.amount } };
+
+      // Resolve the job and cooldown from the same wallet state used to award coins and XP.
       const update = [{
         $set: {
           guildId,
           userId,
           balance: { $cond: [canClaim, { $add: [currentBalance, amount] }, currentBalance] },
-          [claimField]: { $cond: [canClaim, { $literal: nextClaim }, storedClaim] },
+          [claimField]: { $cond: [canClaim, claim, storedClaim] },
+          ...(isShift ? { workXp: { $cond: [canClaim, { $add: [currentWorkXp, xpEarned] }, currentWorkXp] } } : {}),
         },
       }];
       const options = { upsert: true, returnDocument: "after" } as const;
@@ -46,10 +80,14 @@ export function createMongoWalletStore(client: MongoClient): WalletStore {
       if (!wallet || !recordedClaim) {
         throw new Error("Could not save the economy reward.");
       }
+      const claimed = recordedClaim.interactionId === interactionId;
       return {
-        amount: recordedClaim.interactionId === interactionId ? recordedClaim.amount : 0,
+        amount: claimed ? recordedClaim.amount : 0,
         balance: wallet.balance,
         nextAt: recordedClaim.nextAt,
+        workXp: wallet.workXp ?? 0,
+        xpEarned: claimed ? recordedClaim.xpEarned ?? 0 : 0,
+        ...(isShift ? { job: findStudioJob(recordedClaim.jobId) ?? starterJob } : {}),
       };
     },
 

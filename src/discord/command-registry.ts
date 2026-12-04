@@ -1,4 +1,5 @@
-import { economyCommands, economyCurrencyEmoji, economyCurrencyName, type EconomyServices } from "../modules/economy/index.js";
+import type { BaseInteraction } from "discord.js";
+import { economyCommands, economyCurrencyName, getEconomyCurrencyEmoji, type EconomyServices } from "../modules/economy/index.js";
 import { entertainmentCommands, type EntertainmentServices } from "../modules/entertainment/index.js";
 import { generalCommands } from "../modules/general/index.js";
 import { createHelpCommand, type HelpSections } from "../modules/help/index.js";
@@ -18,7 +19,7 @@ export const commands: readonly Command<CommandServices>[] = [
 
 export const commandsByName = new Map(commands.map((command) => [command.data.name, command]));
 
-export function getHelpSections(includeEconomy: boolean): HelpSections {
+export async function getHelpSections(includeEconomy: boolean, interaction?: BaseInteraction): Promise<HelpSections> {
   return [
     {
       id: "general", title: "Getting started", emoji: "📘",
@@ -35,9 +36,10 @@ export function getHelpSections(includeEconomy: boolean): HelpSections {
       commands: watchlistCommands,
     },
     ...(includeEconomy ? [{
-      id: "economy", title: `${economyCurrencyName} economy`, emoji: economyCurrencyEmoji,
-      description: "Claim rewards, check your balance, and view the server leaderboard.",
+      id: "economy", title: `${economyCurrencyName} economy`, emoji: await getEconomyCurrencyEmoji(interaction),
+      description: "Earn coins and XP, unlock studio jobs, and see the server leaderboard.",
       commands: economyCommands,
+      compactSubcommands: true,
     }] : []),
   ];
 }
