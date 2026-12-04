@@ -6,6 +6,8 @@ type Variable =
   | "DISCORD_APPLICATION_ID"
   | "TMDB_READ_ACCESS_TOKEN"
   | "ECONOMY_GUILD_ID"
+  | "STREAM_CHANNEL_IDS"
+  | "STREAM_TIMEZONE"
   | "MONGODB_URI";
 
 const testBot = process.argv.includes("--test-bot", 2);

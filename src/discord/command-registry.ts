@@ -3,11 +3,15 @@ import { economyCommands, economyCurrencyName, getEconomyCurrencyEmoji, type Eco
 import { entertainmentCommands, type EntertainmentServices } from "../modules/entertainment/index.js";
 import { generalCommands } from "../modules/general/index.js";
 import { createHelpCommand, type HelpSections } from "../modules/help/index.js";
+import { streamCommand, type StreamingServices } from "../modules/streaming/stream-command.js";
 import { watchlistCommands } from "../modules/watchlist/commands.js";
 import type { WatchlistServices } from "../modules/watchlist/watchlist.js";
 import type { Command } from "./command.js";
 
-export type CommandServices = EntertainmentServices & WatchlistServices & { economy?: EconomyServices };
+export type CommandServices = EntertainmentServices & WatchlistServices & {
+  economy?: EconomyServices;
+  streaming?: StreamingServices;
+};
 
 const general = [createHelpCommand(getHelpSections), ...generalCommands];
 
@@ -19,7 +23,10 @@ export const commands: readonly Command<CommandServices>[] = [
 
 export const commandsByName = new Map(commands.map((command) => [command.data.name, command]));
 
-export async function getHelpSections(includeEconomy: boolean, interaction?: BaseInteraction): Promise<HelpSections> {
+export async function getHelpSections(
+  { economy, streaming }: Pick<CommandServices, "economy" | "streaming">,
+  interaction: BaseInteraction,
+): Promise<HelpSections> {
   return [
     {
       id: "general", title: "Getting started", emoji: "📘",
@@ -35,10 +42,16 @@ export async function getHelpSections(includeEconomy: boolean, interaction?: Bas
       instructions: "Run a list command by itself to see your list. Use `user` to view someone else's or `add` to find and save a title. You can also use **Save to list** on movie and TV results.",
       commands: watchlistCommands,
     },
-    ...(includeEconomy ? [{
+    ...(economy && economy.guildId === interaction.guildId ? [{
       id: "economy", title: `${economyCurrencyName} economy`, emoji: await getEconomyCurrencyEmoji(interaction),
       description: "Earn coins and XP, unlock studio jobs, and see the server leaderboard.",
       commands: economyCommands,
+      compactSubcommands: true,
+    }] : []),
+    ...(streaming && streaming.guildId === interaction.guildId ? [{
+      id: "streaming", title: "Movie hosting", emoji: "🎥",
+      description: "Earn points and build streaks by hosting movie streams.",
+      commands: [streamCommand],
       compactSubcommands: true,
     }] : []),
   ];

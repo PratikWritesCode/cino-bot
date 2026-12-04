@@ -5,10 +5,14 @@ import { connectMongoDatabase } from "./infrastructure/database/mongo-client.js"
 import { findLetterboxdUrl } from "./infrastructure/letterboxd/client.js";
 import { createTmdbClient } from "./infrastructure/tmdb/client.js";
 import { createMongoWalletStore } from "./modules/economy/index.js";
+import { readStreamingConfig } from "./modules/streaming/config.js";
+import { createStreamStore } from "./modules/streaming/stream-store.js";
+import { trackStreams } from "./modules/streaming/track-streams.js";
 import { createMongoWatchlistStore } from "./modules/watchlist/mongo-watchlist-store.js";
 
 const token = requireEnv("DISCORD_TOKEN");
 const guildId = optionalEnv("ECONOMY_GUILD_ID");
+const streamingConfig = readStreamingConfig();
 const tmdb = createTmdbClient(requireEnv("TMDB_READ_ACCESS_TOKEN"));
 const mongoUri = guildId ? requireEnv("MONGODB_URI") : optionalEnv("MONGODB_URI");
 const mongoClient = mongoUri ? await connectMongoDatabase(mongoUri) : undefined;
@@ -29,13 +33,24 @@ const services = {
   findLetterboxdUrl,
   watchlistStore,
   economy: guildId && mongoClient ? { guildId, wallets: createMongoWalletStore(mongoClient) } : undefined,
+  streaming: streamingConfig && mongoClient
+    ? { ...streamingConfig, store: await createStreamStore(mongoClient, streamingConfig.guildId) }
+    : undefined,
 };
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildExpressions],
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildExpressions,
+    ...(services.streaming ? [GatewayIntentBits.GuildVoiceStates] : []),
+  ],
   presence: {
     activities: [{ type: ActivityType.Watching, name: "Film Cord" }],
   },
 });
+
+if (services.streaming) {
+  trackStreams(client, services.streaming, services.streaming.store);
+}
 
 client.once(Events.ClientReady, (readyClient) => {
   console.log(`Cino Bot is online as ${readyClient.user.tag}.`);

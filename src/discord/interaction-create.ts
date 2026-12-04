@@ -3,6 +3,7 @@ import { economyCommands } from "../modules/economy/index.js";
 import { TitleServiceUnavailableError } from "../modules/entertainment/services/title-search.js";
 import { helpMenuId } from "../modules/help/help-button.js";
 import { handleHelpInteraction } from "../modules/help/index.js";
+import { handleStreamLeaderboardPage, streamCommand, streamLeaderboardPrefix } from "../modules/streaming/stream-command.js";
 import { watchlistPrefix } from "../modules/watchlist/components.js";
 import { handleWatchlistInteraction } from "../modules/watchlist/interactions.js";
 import { commandsByName, getHelpSections, type CommandServices } from "./command-registry.js";
@@ -20,8 +21,10 @@ export async function handleInteraction(
     if (!interaction.isChatInputCommand()) {
       if (interaction.customId.startsWith(watchlistPrefix)) {
         await handleWatchlistInteraction(interaction, services);
+      } else if (interaction.isButton() && interaction.customId.startsWith(streamLeaderboardPrefix)) {
+        await handleStreamLeaderboardPage(interaction, services.streaming);
       } else if (interaction.isButton() || interaction.customId === helpMenuId) {
-        await handleHelpInteraction(interaction, await getHelpSections(Boolean(economy), interaction));
+        await handleHelpInteraction(interaction, await getHelpSections(services, interaction));
       }
       return;
     }
@@ -29,6 +32,12 @@ export async function handleInteraction(
     const command = commandsByName.get(interaction.commandName);
     if (command) {
       await command.execute(interaction, services);
+      return;
+    }
+
+    const streaming = services.streaming;
+    if (streaming && streaming.guildId === interaction.guildId && interaction.commandName === streamCommand.data.name) {
+      await streamCommand.execute(interaction, streaming);
       return;
     }
 

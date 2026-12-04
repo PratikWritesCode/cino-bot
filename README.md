@@ -14,8 +14,10 @@ Cino Bot is a TypeScript Discord bot for movie and TV lookups, trailers, regiona
 | `DISCORD_TOKEN` | The token from your Discord application's **Bot** tab |
 | `DISCORD_APPLICATION_ID` | The **Application ID** from **General Information** |
 | `TMDB_READ_ACCESS_TOKEN` | The [TMDB API Read Access Token](https://developer.themoviedb.org/docs/authentication-application) |
-| `ECONOMY_GUILD_ID` | Optional. The Discord server ID for `/economy` |
+| `ECONOMY_GUILD_ID` | Optional. The Discord server ID for the guild-only `/economy` and `/stream` commands. |
 | `MONGODB_URI` | MongoDB connection string. Required for watchlists and when `ECONOMY_GUILD_ID` is set. |
+| `STREAM_CHANNEL_IDS` | Optional. Comma-separated movie voice channel IDs in the configured economy server. |
+| `STREAM_TIMEZONE` | Timezone for streaming reward days. Defaults to `UTC`. |
 
 ## Commands
 
@@ -29,11 +31,13 @@ Cino Bot is a TypeScript Discord bot for movie and TV lookups, trailers, regiona
 | `/wishlist add:Arrival` | Pick a movie or TV show from up to seven results and save it. All four list commands accept `add`. |
 | `/economy daily` | Claim 1,000 Cine Coins every 24 hours. |
 | `/economy shift` | Work an hourly shift to earn job pay and up to 10 XP. |
-| `/economy profile` | See your balance, current job, level, and XP progress. |
-| `/economy jobs` | List studio jobs, their pay, and the levels that unlock them. |
+| `/economy profile` | See your balance, current job, level, and XP progress. Use `user` to view another member. |
+| `/economy jobs` | List studio jobs and pay. Use `user` to check another member's job unlocks. |
 | `/economy job` | Choose an unlocked job. |
-| `/economy balance` | Show your balance in the channel. |
+| `/economy balance` | Show your balance in the channel. Use `user` to view another member. |
 | `/economy leaderboard` | See the server's ten highest balances. |
+| `/stream profile` | See all-time, weekly, and monthly streams and points, plus streaks. Use `user` to view another member. |
+| `/stream leaderboard` | Browse hosts by points, ten per page. Use `period` to rank by this week or this month. |
 
 Watch listings show availability in the United States. This product uses the TMDB API but is not endorsed or certified by TMDB. Watch listings are provided by JustWatch.
 
@@ -59,13 +63,21 @@ Members start at level 1 as a Production Assistant. Each successful shift earns 
 1. In MongoDB Atlas, create a database user with `readWrite` access to `film_cord` and allow the bot host's public IP in the project IP access list. Copy the Node.js driver URI from **Connect → Drivers**. [Atlas setup guide](https://www.mongodb.com/docs/atlas/driver-connection/)
 2. Set `ECONOMY_GUILD_ID` and `MONGODB_URI` in the file for the bot you want to enable it on. Run the matching economy registration command below, then restart that bot. It connects to MongoDB at startup and creates `film_cord.economy_wallets` on the first successful claim.
 
+## Enable movie hosting rewards
+
+Set `STREAM_CHANNEL_IDS` to the movie voice channels in `ECONOMY_GUILD_ID`. Set `STREAM_TIMEZONE` to the server's preferred timezone, such as `Asia/Kolkata`. Run the matching economy registration script and restart the bot.
+
+`/stream profile` and `/stream leaderboard` are registered as guild commands in `ECONOMY_GUILD_ID` only. Streaming rewards and streaks are stored per guild, even when multiple bot deployments share a database.
+
+Start Discord Go Live in a configured channel and keep streaming there for 60 continuous minutes with at least one other human member in the channel. The first two qualifying streams each day earn 100 streaming points each. Later qualifying streams increase your stream count for that day. The bot credits the day the stream reaches 60 minutes, and each calendar day adds at most one day to a streak. Weeks start on Monday and monthly totals start on the first day of the month, both in `STREAM_TIMEZONE`. Streams beyond the daily cap from before stream counts were introduced are unavailable in the historical totals. If the bot restarts or loses its Discord connection, start a new stream once it reconnects.
+
 ## Development
 
 | Action | Test bot (`.env.test`) | Production bot (`.env` or deployment environment) |
 | --- | --- | --- |
 | Run the bot | `npm run dev` | `npm run build`, then `npm start` |
 | Register global commands | `npm run register:global` | `npm run register:global:prod` |
-| Register `/economy` in the configured server | `npm run register:economy` | `npm run register:economy:prod` |
+| Register `/economy` and optional `/stream` in the configured server | `npm run register:economy` | `npm run register:economy:prod` |
 
 Test commands read bot settings exclusively from `.env.test`. Run `npm run typecheck` to check TypeScript. Rerun the matching registration script when a slash command definition changes. Global registration replaces the selected application's global command list.
 

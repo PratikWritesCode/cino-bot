@@ -32,13 +32,16 @@ export const economyCommand: Command<EconomyServices> = {
     .addSubcommand((option) => option.setName("daily")
       .setDescription(`Collect ${rewards.daily.amount.toLocaleString("en-US")} ${economyCurrencyName} every 24 hours.`))
     .addSubcommand((option) => option.setName("shift").setDescription("Work an hourly studio shift to earn coins and XP."))
-    .addSubcommand((option) => option.setName("profile").setDescription("See your studio job, level, XP, and balance."))
-    .addSubcommand((option) => option.setName("jobs").setDescription("See studio jobs, level requirements, and pay."))
+    .addSubcommand((option) => option.setName("profile").setDescription("See a studio job, level, XP, and balance.")
+      .addUserOption((user) => user.setName("user").setDescription("Whose profile to view. Defaults to you.")))
+    .addSubcommand((option) => option.setName("jobs").setDescription("See studio jobs, level requirements, and pay.")
+      .addUserOption((user) => user.setName("user").setDescription("Whose job unlocks to view. Defaults to you.")))
     .addSubcommand((option) => option.setName("job").setDescription("Switch to a studio job you have unlocked.")
       .addStringOption((role) => role.setName("role").setDescription("The studio job you want to work.")
         .setRequired(true)
         .addChoices(studioJobs.map(({ id, name, level }) => ({ name: `${name} (Level ${level})`, value: id })))))
-    .addSubcommand((option) => option.setName("balance").setDescription(`See how many ${economyCurrencyName} you have.`))
+    .addSubcommand((option) => option.setName("balance").setDescription(`See a member's ${economyCurrencyName} balance.`)
+      .addUserOption((user) => user.setName("user").setDescription("Whose balance to view. Defaults to you.")))
     .addSubcommand((option) => option.setName("leaderboard").setDescription("See the ten highest balances in this server.")),
   example: "/economy daily",
 
@@ -85,10 +88,17 @@ export const economyCommand: Command<EconomyServices> = {
     }
 
     if (action === "balance" || action === "profile" || action === "jobs") {
-      const { balance, job, workXp } = await wallets.profile(guildId, userId);
+      const targetId = interaction.options.getUser("user")?.id ?? userId;
+      const ownProfile = targetId === userId;
+      const member = `<@${targetId}>`;
+      const { balance, job, workXp } = await wallets.profile(guildId, targetId);
       const level = workLevel(workXp);
       if (action === "balance") {
-        await interaction.editReply(`Your wallet holds **${formatCoins(balance, coinEmoji)}**.`);
+        const owner = ownProfile ? "Your" : `${member}'s`;
+        await interaction.editReply({
+          content: `${owner} wallet holds **${formatCoins(balance, coinEmoji)}**.`,
+          allowedMentions: { parse: [] },
+        });
       } else if (action === "profile") {
         const xp = workXp % xpPerLevel;
         const barSize = 6;
@@ -96,7 +106,7 @@ export const economyCommand: Command<EconomyServices> = {
         const progress = "▰".repeat(filled) + "▱".repeat(barSize - filled);
         const nextJob = studioJobs.find((role) => role.level > level);
         const embed = createEmbed("Studio Profile")
-          .setDescription(`**${job.name}**`)
+          .setDescription(ownProfile ? `**${job.name}**` : `${member} · **${job.name}**`)
           .addFields(
             { name: "Balance", value: formatCoins(balance, coinEmoji), inline: true },
             { name: "⏱️ Per shift", value: formatCoins(job.pay, coinEmoji), inline: true },
@@ -105,21 +115,22 @@ export const economyCommand: Command<EconomyServices> = {
         if (nextJob) {
           embed.setFooter({ text: `Next unlock · ${nextJob.name} at level ${nextJob.level}` });
         }
-        await interaction.editReply({ embeds: [embed] });
+        await interaction.editReply({ embeds: [embed], allowedMentions: { parse: [] } });
       } else {
         const available = studioJobs.filter((role) => role.id !== job.id && role.level <= level);
         const locked = studioJobs.filter((role) => role.level > level);
+        const memberLevel = ownProfile ? "Your level" : `${member} · Level`;
         const embed = createEmbed("Studio Jobs")
-          .setDescription(`Your level \`${level}\` · Pay per shift`)
+          .setDescription(`${memberLevel} \`${level}\` · Pay per shift`)
           .addFields({ name: "🎬 Current job", value: formatJob(job, coinEmoji) });
         if (available.length) {
-          embed.addFields({ name: "🔓 Available jobs", value: available.map((role) => formatJob(role, coinEmoji)).join("\n") })
-            .setFooter({ text: "Use /economy job to switch roles." });
+          embed.addFields({ name: "🔓 Available jobs", value: available.map((role) => formatJob(role, coinEmoji)).join("\n") });
+          if (ownProfile) embed.setFooter({ text: "Use /economy job to switch roles." });
         }
         if (locked.length) {
           embed.addFields({ name: "🔒 Locked jobs", value: locked.map((role) => formatJob(role, coinEmoji)).join("\n") });
         }
-        await interaction.editReply({ embeds: [embed] });
+        await interaction.editReply({ embeds: [embed], allowedMentions: { parse: [] } });
       }
       return;
     }
