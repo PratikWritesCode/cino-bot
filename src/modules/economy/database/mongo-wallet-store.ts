@@ -1,6 +1,6 @@
 import { type MongoClient, MongoServerError } from "mongodb";
 import { findStudioJob, maxWorkLevel, shiftXp, starterJob, studioJobs, xpForLevel } from "../models/studio-job.js";
-import { rewards, shiftCooldownExemptUserId, type WalletBalance, type WalletDocument, type WalletStore } from "../models/wallet.js";
+import { rewards, type WalletBalance, type WalletDocument, type WalletStore } from "../models/wallet.js";
 
 const currentWorkXp = { $ifNull: ["$workXp", 0] };
 const remainingWorkXp = { $max: [0, { $subtract: [xpForLevel(maxWorkLevel), currentWorkXp] }] };
@@ -15,8 +15,6 @@ const shiftJob = {
   },
 };
 const shiftBasePay = { $floor: { $divide: [{ $multiply: ["$$job.pay", rewards.shift.basePayPercent] }, 100] } };
-// Leave time to publish and settle the game, even if Discord is slow.
-const shiftReservationMs = 2 * 60 * 1000;
 
 export function createMongoWalletStore(client: MongoClient): WalletStore {
   const wallets = client.db("film_cord").collection<WalletDocument>("economy_wallets");
@@ -44,21 +42,16 @@ export function createMongoWalletStore(client: MongoClient): WalletStore {
     async claim({ guildId, userId, kind, interactionId, requestedAt }) {
       const { cooldownMs } = rewards[kind];
       const isShift = kind === "shift";
-      const exempt = isShift && userId === shiftCooldownExemptUserId;
       const filter = { _id: `${guildId}:${userId}` };
       const claimField = `claims.${kind}`;
       const storedClaim = `$${claimField}`;
       const nextClaim = {
         interactionId,
-        nextAt: exempt ? requestedAt : new Date(requestedAt.getTime() + cooldownMs),
-        ...(exempt ? { activeUntil: { $add: ["$$NOW", shiftReservationMs] } } : {}),
+        nextAt: new Date(requestedAt.getTime() + cooldownMs),
       };
       // A missing claim is immediately eligible. Daily and shift use separate fields.
       const storedNextAt = { $ifNull: [`${storedClaim}.nextAt`, new Date(0)] };
-      const canClaim = exempt ? { $and: [
-        { $lte: [{ $ifNull: [`${storedClaim}.activeUntil`, new Date(0)] }, requestedAt] },
-        { $ne: [{ $ifNull: [`${storedClaim}.interactionId`, ""] }, interactionId] },
-      ] } : { $lte: [storedNextAt, requestedAt] };
+      const canClaim = { $lte: [storedNextAt, requestedAt] };
       const currentBalance = { $ifNull: ["$balance", 0] };
 
       const amount = isShift ? { $let: { vars: { job: shiftJob }, in: shiftBasePay } } : rewards.daily.amount;
@@ -115,9 +108,6 @@ export function createMongoWalletStore(client: MongoClient): WalletStore {
             balance: { $add: ["$balance", { $subtract: ["$claims.shift.fullAmount", "$claims.shift.amount"] }] },
           } : {}),
           "claims.shift.amount": won ? "$claims.shift.fullAmount" : "$claims.shift.amount",
-          ...(userId === shiftCooldownExemptUserId ? {
-            "claims.shift.activeUntil": { $min: ["$claims.shift.activeUntil", "$$NOW"] },
-          } : {}),
         },
       }], { returnDocument: "after" });
       const shift = wallet?.claims?.shift;

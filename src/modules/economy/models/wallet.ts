@@ -5,8 +5,6 @@ export const rewards = {
   shift: { cooldownMs: 60 * 60 * 1000, basePayPercent: 60, roundSeconds: 45 },
 } as const;
 
-export const shiftCooldownExemptUserId = "1031154391287353364";
-
 export type RewardKind = keyof typeof rewards;
 
 export interface WalletClaim {
@@ -16,7 +14,6 @@ export interface WalletClaim {
   jobId?: StudioJobId;
   xpEarned?: number;
   fullAmount?: number;
-  activeUntil?: Date;
   shiftNumber?: number;
 }
 

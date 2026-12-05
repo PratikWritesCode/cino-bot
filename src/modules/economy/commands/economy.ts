@@ -3,7 +3,7 @@ import type { Command } from "../../../discord/command.js";
 import { createEmbed } from "../../../helpers/create-embed.js";
 import { findOrRefreshCustomEmoji, type GuildEmojiContext } from "../../../helpers/find-custom-emoji.js";
 import { findStudioJob, maxWorkLevel, studioJobs, workLevel, xpForLevel, xpPerLevel, type StudioJob } from "../models/studio-job.js";
-import { rewards, shiftCooldownExemptUserId, type EconomyServices } from "../models/wallet.js";
+import { rewards, type EconomyServices } from "../models/wallet.js";
 import { playShiftGame } from "./shift-game.js";
 
 export const economyCurrencyName = "Cine Coins";
@@ -137,7 +137,6 @@ export const economyCommand: Command<EconomyServices> = {
     }
 
     if (action === "daily" || action === "shift") {
-      const exempt = action === "shift" && userId === shiftCooldownExemptUserId;
       const result = await wallets.claim({
         guildId,
         userId,
@@ -149,9 +148,7 @@ export const economyCommand: Command<EconomyServices> = {
       const label = result.job ? `${result.job.name} shift` : "daily box office payout";
       if (!result.amount) {
         const cooldownLabel = action === "shift" ? "studio shift" : label;
-        await interaction.editReply(exempt
-          ? "Your studio shift is still in progress. Finish that round before starting another."
-          : `Your next ${cooldownLabel} is available ${ready}.`);
+        await interaction.editReply(`Your next ${cooldownLabel} is available ${ready}.`);
         return;
       }
       if (action === "daily") {
@@ -184,7 +181,7 @@ export const economyCommand: Command<EconomyServices> = {
       if (unlocked) {
         embed.addFields({ name: "Job unlocked", value: `**${unlocked.name}** · Switch with \`/economy job\`.` });
       }
-      if (!exempt) embed.addFields({ name: "Next shift", value: ready });
+      embed.addFields({ name: "Next shift", value: ready });
       if (result.job) embed.setFooter({ text: result.job.name });
       await interaction.editReply({ embeds: [embed], components: [] });
       return;
