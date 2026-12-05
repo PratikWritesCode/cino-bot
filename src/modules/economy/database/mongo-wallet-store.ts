@@ -1,6 +1,6 @@
 import { type MongoClient, MongoServerError } from "mongodb";
 import { findStudioJob, maxWorkLevel, shiftXp, starterJob, studioJobs, xpForLevel } from "../models/studio-job.js";
-import { rewards, type WalletBalance, type WalletDocument, type WalletStore } from "../models/wallet.js";
+import { rewards, type WalletBalance, type WalletDocument, type WalletStore, type WalletWorkXp } from "../models/wallet.js";
 
 const currentWorkXp = { $ifNull: ["$workXp", 0] };
 const remainingWorkXp = { $max: [0, { $subtract: [xpForLevel(maxWorkLevel), currentWorkXp] }] };
@@ -120,6 +120,14 @@ export function createMongoWalletStore(client: MongoClient): WalletStore {
         .sort({ balance: -1, userId: 1 })
         .limit(10)
         .project<WalletBalance>({ _id: 0, userId: 1, balance: 1 })
+        .toArray();
+    },
+
+    async topTenByXp(guildId) {
+      return wallets.find({ guildId, workXp: { $gt: 0 } })
+        .sort({ workXp: -1, userId: 1 })
+        .limit(10)
+        .project<WalletWorkXp>({ _id: 0, userId: 1, workXp: 1 })
         .toArray();
     },
   };

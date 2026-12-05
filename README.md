@@ -35,7 +35,7 @@ Cino Bot is a TypeScript Discord bot for movie and TV lookups, trailers, regiona
 | `/economy jobs` | List studio jobs and pay. Use `user` to check another member's job unlocks. |
 | `/economy job` | Choose an unlocked job. |
 | `/economy balance` | Show your balance in the channel. Use `user` to view another member. |
-| `/economy leaderboard` | See the server's ten highest balances. |
+| `/economy leaderboard [category]` | See the top ten wallets by Cine Coins or studio levels by total shift XP. Defaults to Wallet. |
 | `/stream profile` | See all-time, weekly, and monthly streams and points, plus streaks. Use `user` to view another member. |
 | `/stream leaderboard` | Browse hosts by points, ten per page. Use `period` to rank by this week or this month. |
 

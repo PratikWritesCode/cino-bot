@@ -43,29 +43,38 @@ export const economyCommand: Command<EconomyServices> = {
         .addChoices(studioJobs.map(({ id, name, level }) => ({ name: `${name} (Level ${level})`, value: id })))))
     .addSubcommand((option) => option.setName("balance").setDescription(`See a member's ${economyCurrencyName} balance.`)
       .addUserOption((user) => user.setName("user").setDescription("Whose balance to view. Defaults to you.")))
-    .addSubcommand((option) => option.setName("leaderboard").setDescription("See the ten highest balances in this server.")),
+    .addSubcommand((option) => option.setName("leaderboard").setDescription("See the server's top ten wallets or studio levels.")
+      .addStringOption((category) => category.setName("category").setDescription("Which leaderboard to view. Defaults to Wallet.")
+        .addChoices({ name: "Wallet", value: "wallet" }, { name: "Levels", value: "levels" }))),
   example: "/economy daily",
 
   async execute(interaction, { guildId, wallets }) {
     const action = interaction.options.getSubcommand();
     await interaction.deferReply();
-    // Discord has acknowledged the command, so allow more time for the first server emoji lookup.
-    const coinEmoji = await getEconomyCurrencyEmoji(interaction, 5_000);
-
     if (action === "leaderboard") {
-      const leaders = await wallets.topTen(guildId);
-      const embed = createEmbed("🏆 Box Office Leaderboard");
+      const levels = interaction.options.getString("category") === "levels";
+      const coinEmoji = levels ? "" : await getEconomyCurrencyEmoji(interaction, 5_000);
+      const leaders = levels
+        ? (await wallets.topTenByXp(guildId)).map(({ userId, workXp }) => ({
+          userId, score: `Level ${workLevel(workXp)} · ${workXp.toLocaleString("en-US")} XP`,
+        }))
+        : (await wallets.topTen(guildId)).map(({ userId, balance }) => ({
+          userId, score: balance.toLocaleString("en-US"),
+        }));
+      const embed = createEmbed(levels ? "🏆 Studio Levels Leaderboard" : "🏆 Wallet Leaderboard");
       if (leaders.length) {
-        const rows = leaders.map(({ userId, balance }, index) => {
-          const amount = balance.toLocaleString("en-US");
-          return `${index + 1}. <@${userId}> · ${index < 3 ? `**${amount}**` : amount}`;
-        });
+        const rows = leaders.map(({ userId, score }, index) =>
+          `${index + 1}. <@${userId}> · ${index < 3 ? `**${score}**` : score}`,
+        );
         const topThree = rows.slice(0, 3).join("\n");
         const remaining = rows.slice(3).join("\n");
         const rowsText = remaining ? `${topThree}\n\n${remaining}` : topThree;
-        embed.setDescription(`${rowsText}\n\n${coinEmoji} Balances in ${economyCurrencyName}`);
+        const caption = levels ? "Ranked by total shift XP" : `${coinEmoji} Balances in ${economyCurrencyName}`;
+        embed.setDescription(`${rowsText}\n\n${caption}`);
       } else {
-        embed.setDescription(`The box office is empty. Earn your first ${coinEmoji} ${economyCurrencyName} with \`/economy daily\`.`);
+        embed.setDescription(levels
+          ? "No studio XP yet. Earn XP with `/economy shift`."
+          : `The box office is empty. Earn your first ${coinEmoji} ${economyCurrencyName} with \`/economy daily\`.`);
       }
       await interaction.editReply({
         embeds: [embed],
@@ -74,6 +83,8 @@ export const economyCommand: Command<EconomyServices> = {
       return;
     }
 
+    // Discord has acknowledged the command, so allow more time for the first server emoji lookup.
+    const coinEmoji = await getEconomyCurrencyEmoji(interaction, 5_000);
     const userId = interaction.user.id;
     if (action === "job") {
       const job = findStudioJob(interaction.options.getString("role", true));

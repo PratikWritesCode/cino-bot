@@ -48,6 +48,11 @@ export interface RewardResult {
 
 export type WalletBalance = Pick<WalletDocument, "userId" | "balance">;
 
+export interface WalletWorkXp {
+  userId: string;
+  workXp: number;
+}
+
 export interface WalletProfile {
   balance: number;
   workXp: number;
@@ -60,6 +65,7 @@ export interface WalletStore {
   claim(request: RewardRequest): Promise<RewardResult>;
   completeShift(guildId: string, userId: string, interactionId: string, won: boolean): Promise<Pick<RewardResult, "amount" | "balance">>;
   topTen(guildId: string): Promise<WalletBalance[]>;
+  topTenByXp(guildId: string): Promise<WalletWorkXp[]>;
 }
 
 export interface EconomyServices {
