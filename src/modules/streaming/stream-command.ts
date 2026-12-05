@@ -99,7 +99,7 @@ export const streamCommand: Command<StreamingServices> = {
     const targetId = interaction.options.getUser("user")?.id ?? interaction.user.id;
     const ownProfile = targetId === interaction.user.id;
     const { allTime, weekly, monthly, currentStreak, bestStreak } = await store.profile(targetId, today);
-    const embed = createEmbed(ownProfile ? "Your Streaming Profile" : "Streaming Profile")
+    const embed = createEmbed(ownProfile ? `${interaction.user.username}'s Streaming Profile` : "Streaming Profile")
       .addFields(
         { name: periodLabels.allTime, value: formatTotals(allTime), inline: true },
         { name: periodLabels.weekly, value: formatTotals(weekly), inline: true },

@@ -3,7 +3,8 @@ import type { Command } from "../../../discord/command.js";
 import { createEmbed } from "../../../helpers/create-embed.js";
 import { findOrRefreshCustomEmoji, type GuildEmojiContext } from "../../../helpers/find-custom-emoji.js";
 import { findStudioJob, maxWorkLevel, studioJobs, workLevel, xpForLevel, xpPerLevel, type StudioJob } from "../models/studio-job.js";
-import { rewards, type EconomyServices } from "../models/wallet.js";
+import { rewards, shiftCooldownExemptUserId, type EconomyServices } from "../models/wallet.js";
+import { playShiftGame } from "./shift-game.js";
 
 export const economyCurrencyName = "Cine Coins";
 const cineCoinEmojiName = "fc_cinecoin";
@@ -31,7 +32,7 @@ export const economyCommand: Command<EconomyServices> = {
     .setDescription(`Earn ${economyCurrencyName}, level up, and unlock higher-paying studio jobs.`)
     .addSubcommand((option) => option.setName("daily")
       .setDescription(`Collect ${rewards.daily.amount.toLocaleString("en-US")} ${economyCurrencyName} every 24 hours.`))
-    .addSubcommand((option) => option.setName("shift").setDescription("Work an hourly studio shift to earn coins and XP."))
+    .addSubcommand((option) => option.setName("shift").setDescription("Play a movie-themed studio challenge for coins and XP once an hour."))
     .addSubcommand((option) => option.setName("profile").setDescription("See a studio job, level, XP, and balance.")
       .addUserOption((user) => user.setName("user").setDescription("Whose profile to view. Defaults to you.")))
     .addSubcommand((option) => option.setName("jobs").setDescription("See studio jobs, level requirements, and pay.")
@@ -82,7 +83,7 @@ export const economyCommand: Command<EconomyServices> = {
       }
       const selected = await wallets.selectJob(guildId, userId, job);
       await interaction.editReply(selected
-        ? `You're now working as **${job.name}** for **${formatCoins(job.pay, coinEmoji)}** per shift.`
+        ? `You're now working as **${job.name}** for up to **${formatCoins(job.pay, coinEmoji)}** per shift.`
         : `**${job.name}** unlocks at level **${job.level}**. Work shifts to earn XP.`);
       return;
     }
@@ -105,11 +106,11 @@ export const economyCommand: Command<EconomyServices> = {
         const filled = Math.floor(xp * barSize / xpPerLevel);
         const progress = "▰".repeat(filled) + "▱".repeat(barSize - filled);
         const nextJob = studioJobs.find((role) => role.level > level);
-        const embed = createEmbed("Studio Profile")
+        const embed = createEmbed(ownProfile ? `${interaction.user.username}'s Studio Profile` : "Studio Profile")
           .setDescription(ownProfile ? `**${job.name}**` : `${member} · **${job.name}**`)
           .addFields(
             { name: "Balance", value: formatCoins(balance, coinEmoji), inline: true },
-            { name: "⏱️ Per shift", value: formatCoins(job.pay, coinEmoji), inline: true },
+            { name: "⏱️ Full shift pay", value: formatCoins(job.pay, coinEmoji), inline: true },
             { name: `📈 Level ${level}`, value: level === maxWorkLevel ? "Maximum level reached" : `${progress}  ${xp}/${xpPerLevel} XP` },
           );
         if (nextJob) {
@@ -121,7 +122,7 @@ export const economyCommand: Command<EconomyServices> = {
         const locked = studioJobs.filter((role) => role.level > level);
         const memberLevel = ownProfile ? "Your level" : `${member} · Level`;
         const embed = createEmbed("Studio Jobs")
-          .setDescription(`${memberLevel} \`${level}\` · Pay per shift`)
+          .setDescription(`${memberLevel} \`${level}\` · Full pay per shift`)
           .addFields({ name: "🎬 Current job", value: formatJob(job, coinEmoji) });
         if (available.length) {
           embed.addFields({ name: "🔓 Available jobs", value: available.map((role) => formatJob(role, coinEmoji)).join("\n") });
@@ -136,6 +137,7 @@ export const economyCommand: Command<EconomyServices> = {
     }
 
     if (action === "daily" || action === "shift") {
+      const exempt = action === "shift" && userId === shiftCooldownExemptUserId;
       const result = await wallets.claim({
         guildId,
         userId,
@@ -147,25 +149,44 @@ export const economyCommand: Command<EconomyServices> = {
       const label = result.job ? `${result.job.name} shift` : "daily box office payout";
       if (!result.amount) {
         const cooldownLabel = action === "shift" ? "studio shift" : label;
-        await interaction.editReply(`Your next ${cooldownLabel} is available ${ready}.`);
+        await interaction.editReply(exempt
+          ? "Your studio shift is still in progress. Finish that round before starting another."
+          : `Your next ${cooldownLabel} is available ${ready}.`);
         return;
       }
-      const lines = [
-        `Your ${label} earned **${formatCoins(result.amount, coinEmoji)}**. Balance **${formatCoins(result.balance, coinEmoji)}**. Next available ${ready}.`,
-      ];
-      if (action === "shift") {
-        const level = workLevel(result.workXp);
-        const gainedXp = result.xpEarned > 0 ? `**+${result.xpEarned} XP** · ` : "";
-        const progress = level === maxWorkLevel
-          ? "Maximum level reached"
-          : `${result.workXp - xpForLevel(level)}/${xpPerLevel} XP toward level ${level + 1}`;
-        lines.push(`${gainedXp}Level **${level}** · ${progress}`);
-        const unlocked = studioJobs.find((job) => job.level === level && result.workXp - result.xpEarned < xpForLevel(level));
-        if (unlocked) {
-          lines.push(`You unlocked **${unlocked.name}**. Switch to it with \`/economy job\`.`);
-        }
+      if (action === "daily") {
+        await interaction.editReply({
+          content: `Your ${label} earned **${formatCoins(result.amount, coinEmoji)}**. Balance **${formatCoins(result.balance, coinEmoji)}**. Next available ${ready}.`,
+          components: [],
+        });
+        return;
       }
-      await interaction.editReply(lines.join("\n"));
+
+      let game: Awaited<ReturnType<typeof playShiftGame>> | undefined;
+      let payout: Awaited<ReturnType<typeof wallets.completeShift>>;
+      try {
+        game = await playShiftGame(interaction, `${guildId}:${userId}`, result.shiftNumber ?? 1);
+      } finally {
+        payout = await wallets.completeShift(guildId, userId, interaction.id, game?.won ?? false);
+      }
+
+      const level = workLevel(result.workXp);
+      const gainedXp = result.xpEarned > 0 ? `**+${result.xpEarned} XP**\n` : "";
+      const progress = level === maxWorkLevel
+        ? "Maximum level reached"
+        : `${result.workXp - xpForLevel(level)}/${xpPerLevel} XP toward level ${level + 1}`;
+      const embed = game.embed.addFields(
+        { name: "Shift pay", value: formatCoins(payout.amount, coinEmoji), inline: true },
+        { name: "Balance", value: formatCoins(payout.balance, coinEmoji), inline: true },
+        { name: `Level ${level}`, value: `${gainedXp}${progress}`, inline: true },
+      );
+      const unlocked = studioJobs.find((job) => job.level === level && result.workXp - result.xpEarned < xpForLevel(level));
+      if (unlocked) {
+        embed.addFields({ name: "Job unlocked", value: `**${unlocked.name}** · Switch with \`/economy job\`.` });
+      }
+      if (!exempt) embed.addFields({ name: "Next shift", value: ready });
+      if (result.job) embed.setFooter({ text: result.job.name });
+      await interaction.editReply({ embeds: [embed], components: [] });
       return;
     }
 

@@ -2,8 +2,10 @@ import type { StudioJob, StudioJobId } from "./studio-job.js";
 
 export const rewards = {
   daily: { amount: 1_000, cooldownMs: 24 * 60 * 60 * 1000 },
-  shift: { cooldownMs: 60 * 60 * 1000 },
+  shift: { cooldownMs: 60 * 60 * 1000, basePayPercent: 60, roundSeconds: 45 },
 } as const;
+
+export const shiftCooldownExemptUserId = "1031154391287353364";
 
 export type RewardKind = keyof typeof rewards;
 
@@ -13,6 +15,9 @@ export interface WalletClaim {
   nextAt: Date;
   jobId?: StudioJobId;
   xpEarned?: number;
+  fullAmount?: number;
+  activeUntil?: Date;
+  shiftNumber?: number;
 }
 
 export interface WalletDocument {
@@ -41,6 +46,7 @@ export interface RewardResult {
   workXp: number;
   xpEarned: number;
   job?: StudioJob;
+  shiftNumber?: number;
 }
 
 export type WalletBalance = Pick<WalletDocument, "userId" | "balance">;
@@ -55,6 +61,7 @@ export interface WalletStore {
   profile(guildId: string, userId: string): Promise<WalletProfile>;
   selectJob(guildId: string, userId: string, job: StudioJob): Promise<boolean>;
   claim(request: RewardRequest): Promise<RewardResult>;
+  completeShift(guildId: string, userId: string, interactionId: string, won: boolean): Promise<Pick<RewardResult, "amount" | "balance">>;
   topTen(guildId: string): Promise<WalletBalance[]>;
 }
 

@@ -30,7 +30,7 @@ Cino Bot is a TypeScript Discord bot for movie and TV lookups, trailers, regiona
 | `/favourites`, `/watching`, `/wishlist`, `/watched` | Show your list in the channel. Use the optional `user` field to view someone else's list. |
 | `/wishlist add:Arrival` | Pick a movie or TV show from up to seven results and save it. All four list commands accept `add`. |
 | `/economy daily` | Claim 1,000 Cine Coins every 24 hours. |
-| `/economy shift` | Work an hourly shift to earn job pay and up to 10 XP. |
+| `/economy shift` | Rotate through five movie-themed games with 60 rounds and 45 seconds per round. A win earns full job pay. A wrong answer or timeout earns 60%. Shifts are hourly and earn up to 10 XP. |
 | `/economy profile` | See your balance, current job, level, and XP progress. Use `user` to view another member. |
 | `/economy jobs` | List studio jobs and pay. Use `user` to check another member's job unlocks. |
 | `/economy job` | Choose an unlocked job. |

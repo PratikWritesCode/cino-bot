@@ -1,6 +1,6 @@
 import { type MongoClient, MongoServerError } from "mongodb";
 import { findStudioJob, maxWorkLevel, shiftXp, starterJob, studioJobs, xpForLevel } from "../models/studio-job.js";
-import { rewards, type WalletBalance, type WalletDocument, type WalletStore } from "../models/wallet.js";
+import { rewards, shiftCooldownExemptUserId, type WalletBalance, type WalletDocument, type WalletStore } from "../models/wallet.js";
 
 const currentWorkXp = { $ifNull: ["$workXp", 0] };
 const remainingWorkXp = { $max: [0, { $subtract: [xpForLevel(maxWorkLevel), currentWorkXp] }] };
@@ -14,6 +14,9 @@ const shiftJob = {
     default: starterJob,
   },
 };
+const shiftBasePay = { $floor: { $divide: [{ $multiply: ["$$job.pay", rewards.shift.basePayPercent] }, 100] } };
+// Leave time to publish and settle the game, even if Discord is slow.
+const shiftReservationMs = 2 * 60 * 1000;
 
 export function createMongoWalletStore(client: MongoClient): WalletStore {
   const wallets = client.db("film_cord").collection<WalletDocument>("economy_wallets");
@@ -41,21 +44,29 @@ export function createMongoWalletStore(client: MongoClient): WalletStore {
     async claim({ guildId, userId, kind, interactionId, requestedAt }) {
       const { cooldownMs } = rewards[kind];
       const isShift = kind === "shift";
+      const exempt = isShift && userId === shiftCooldownExemptUserId;
       const filter = { _id: `${guildId}:${userId}` };
       const claimField = `claims.${kind}`;
       const storedClaim = `$${claimField}`;
       const nextClaim = {
         interactionId,
-        nextAt: new Date(requestedAt.getTime() + cooldownMs),
+        nextAt: exempt ? requestedAt : new Date(requestedAt.getTime() + cooldownMs),
+        ...(exempt ? { activeUntil: { $add: ["$$NOW", shiftReservationMs] } } : {}),
       };
       // A missing claim is immediately eligible. Daily and shift use separate fields.
       const storedNextAt = { $ifNull: [`${storedClaim}.nextAt`, new Date(0)] };
-      const canClaim = { $lte: [storedNextAt, requestedAt] };
+      const canClaim = exempt ? { $and: [
+        { $lte: [{ $ifNull: [`${storedClaim}.activeUntil`, new Date(0)] }, requestedAt] },
+        { $ne: [{ $ifNull: [`${storedClaim}.interactionId`, ""] }, interactionId] },
+      ] } : { $lte: [storedNextAt, requestedAt] };
       const currentBalance = { $ifNull: ["$balance", 0] };
 
-      const amount = isShift ? { $let: { vars: { job: shiftJob }, in: "$$job.pay" } } : rewards.daily.amount;
+      const amount = isShift ? { $let: { vars: { job: shiftJob }, in: shiftBasePay } } : rewards.daily.amount;
       const claim = isShift
-        ? { $let: { vars: { job: shiftJob }, in: { ...nextClaim, amount: "$$job.pay", jobId: "$$job.id", xpEarned } } }
+        ? { $let: { vars: { job: shiftJob }, in: {
+          ...nextClaim, amount: shiftBasePay, fullAmount: "$$job.pay", jobId: "$$job.id", xpEarned,
+          shiftNumber: { $add: [{ $ifNull: [`${storedClaim}.shiftNumber`, 0] }, 1] },
+        } } }
         : { $literal: { ...nextClaim, amount: rewards.daily.amount } };
 
       // Resolve the job and cooldown from the same wallet state used to award coins and XP.
@@ -88,7 +99,30 @@ export function createMongoWalletStore(client: MongoClient): WalletStore {
         workXp: wallet.workXp ?? 0,
         xpEarned: claimed ? recordedClaim.xpEarned ?? 0 : 0,
         ...(isShift ? { job: findStudioJob(recordedClaim.jobId) ?? starterJob } : {}),
+        ...(isShift && claimed ? { shiftNumber: recordedClaim.shiftNumber ?? 1 } : {}),
       };
+    },
+
+    async completeShift(guildId, userId, interactionId, won) {
+      const wallet = await wallets.findOneAndUpdate({
+        _id: `${guildId}:${userId}`,
+        "claims.shift.interactionId": interactionId,
+        "claims.shift.fullAmount": { $exists: true },
+      }, [{
+        $set: {
+          ...(won ? {
+            // Once paid in full, subsequent updates add zero for this shift.
+            balance: { $add: ["$balance", { $subtract: ["$claims.shift.fullAmount", "$claims.shift.amount"] }] },
+          } : {}),
+          "claims.shift.amount": won ? "$claims.shift.fullAmount" : "$claims.shift.amount",
+          ...(userId === shiftCooldownExemptUserId ? {
+            "claims.shift.activeUntil": { $min: ["$claims.shift.activeUntil", "$$NOW"] },
+          } : {}),
+        },
+      }], { returnDocument: "after" });
+      const shift = wallet?.claims?.shift;
+      if (!wallet || !shift) throw new Error("Could not save the studio shift bonus.");
+      return { amount: shift.amount, balance: wallet.balance };
     },
 
     async topTen(guildId) {

@@ -1,4 +1,5 @@
 import type { Interaction } from "discord.js";
+import { handleShiftGameButton, shiftGamePrefix } from "../modules/economy/commands/shift-game.js";
 import { economyCommands } from "../modules/economy/index.js";
 import { TitleServiceUnavailableError } from "../modules/entertainment/services/title-search.js";
 import { helpMenuId } from "../modules/help/help-button.js";
@@ -23,6 +24,8 @@ export async function handleInteraction(
         await handleWatchlistInteraction(interaction, services);
       } else if (interaction.isButton() && interaction.customId.startsWith(streamLeaderboardPrefix)) {
         await handleStreamLeaderboardPage(interaction, services.streaming);
+      } else if (interaction.isButton() && interaction.customId.startsWith(shiftGamePrefix)) {
+        await handleShiftGameButton(interaction);
       } else if (interaction.isButton() || interaction.customId === helpMenuId) {
         await handleHelpInteraction(interaction, await getHelpSections(services, interaction));
       }
