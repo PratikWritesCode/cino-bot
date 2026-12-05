@@ -1,5 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { defaultWatchRegion, TitleServiceUnavailableError, tmdbTitleUrl, type EntertainmentServices, type MediaType, type TitleDetails, type TitleDiscovery, type TitleResult, type TitleSearch, type TitleSummary, type WatchOptions } from "../../modules/entertainment/services/title-search.js";
+import { defaultWatchRegion, TitleServiceUnavailableError, tmdbTitleUrl, trendingChartSize, type EntertainmentServices, type MediaType, type TitleDetails, type TitleDiscovery, type TitleResult, type TitleSearch, type TitleSummary, type WatchOptions } from "../../modules/entertainment/services/title-search.js";
 
 interface SearchResult {
   id: number;
@@ -217,6 +217,21 @@ export function createTmdbClient(token: string): EntertainmentServices & TitleDi
 
   return {
     searchTitle,
+    async getTrendingTitles(mediaType, period) {
+      const operation = `TMDB trending ${mediaType}`;
+      const body = await request(`trending/${mediaType}/${period}`, {}, operation) as SearchPage | null;
+      if (!Array.isArray(body?.results)) {
+        throw new Error(`${operation} returned an invalid results list.`);
+      }
+
+      const titles = new Map<number, TitleSummary>();
+      for (const result of body.results) {
+        const title = result && summarizeTitle(result, mediaType);
+        if (title && !titles.has(title.id)) titles.set(title.id, title);
+        if (titles.size === trendingChartSize) break;
+      }
+      return [...titles.values()];
+    },
     async getTitleDetails(mediaType, id) {
       const details = await fetchDetails(mediaType, id);
       if (!details) return null;

@@ -1,6 +1,7 @@
 import type { Interaction } from "discord.js";
 import { handleShiftGameButton, shiftGamePrefix } from "../modules/economy/commands/shift-game.js";
 import { economyCommands } from "../modules/economy/index.js";
+import { handleTrendingPage, handleTrendingPicker, trendingPrefix } from "../modules/entertainment/commands/trending.js";
 import { TitleServiceUnavailableError } from "../modules/entertainment/services/title-search.js";
 import { helpMenuId } from "../modules/help/help-button.js";
 import { handleHelpInteraction } from "../modules/help/index.js";
@@ -22,6 +23,12 @@ export async function handleInteraction(
     if (!interaction.isChatInputCommand()) {
       if (interaction.customId.startsWith(watchlistPrefix)) {
         await handleWatchlistInteraction(interaction, services);
+      } else if (interaction.customId.startsWith(trendingPrefix)) {
+        if (interaction.isButton()) {
+          await handleTrendingPage(interaction, services);
+        } else {
+          await handleTrendingPicker(interaction, services);
+        }
       } else if (interaction.isButton() && interaction.customId.startsWith(streamLeaderboardPrefix)) {
         await handleStreamLeaderboardPage(interaction, services.streaming);
       } else if (interaction.isButton() && interaction.customId.startsWith(shiftGamePrefix)) {

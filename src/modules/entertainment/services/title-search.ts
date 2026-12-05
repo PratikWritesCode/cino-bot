@@ -1,4 +1,6 @@
 export type MediaType = "movie" | "tv";
+export type TrendingPeriod = "day" | "week";
+export const trendingChartSize = 20;
 
 export class TitleServiceUnavailableError extends Error {}
 
@@ -56,6 +58,7 @@ export type LetterboxdLookup = (mediaType: MediaType, id: number, imdbId?: strin
 export interface EntertainmentServices {
   searchTitle: TitleSearch;
   findLetterboxdUrl?: LetterboxdLookup;
+  getTrendingTitles(mediaType: MediaType, period: TrendingPeriod): Promise<TitleSummary[]>;
 }
 
 export interface TitleDiscovery {
