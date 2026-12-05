@@ -1,6 +1,7 @@
 import type { Interaction } from "discord.js";
 import { handleShiftGameButton, shiftGamePrefix } from "../modules/economy/commands/shift-game.js";
 import { economyCommands } from "../modules/economy/index.js";
+import { autocompleteRecommendationGenre, handleRecommendationInteraction, recommendationPrefix } from "../modules/entertainment/commands/recommend.js";
 import { handleTrendingPage, handleTrendingPicker, trendingPrefix } from "../modules/entertainment/commands/trending.js";
 import { TitleServiceUnavailableError } from "../modules/entertainment/services/title-search.js";
 import { helpMenuId } from "../modules/help/help-button.js";
@@ -14,6 +15,10 @@ export async function handleInteraction(
   interaction: Interaction,
   services: CommandServices,
 ): Promise<void> {
+  if (interaction.isAutocomplete()) {
+    if (interaction.commandName === "recommend") await autocompleteRecommendationGenre(interaction);
+    return;
+  }
   if (!interaction.isButton() && !interaction.isStringSelectMenu() && !interaction.isChatInputCommand()) {
     return;
   }
@@ -23,6 +28,8 @@ export async function handleInteraction(
     if (!interaction.isChatInputCommand()) {
       if (interaction.customId.startsWith(watchlistPrefix)) {
         await handleWatchlistInteraction(interaction, services);
+      } else if (interaction.customId.startsWith(recommendationPrefix)) {
+        await handleRecommendationInteraction(interaction, services);
       } else if (interaction.customId.startsWith(trendingPrefix)) {
         if (interaction.isButton()) {
           await handleTrendingPage(interaction, services);

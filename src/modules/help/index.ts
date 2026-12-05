@@ -1,5 +1,5 @@
 import { MessageFlags, SlashCommandBuilder, type BaseInteraction, type ButtonInteraction, type StringSelectMenuInteraction } from "discord.js";
-import type { Command } from "../../discord/command.js";
+import type { Command, CommandInfo } from "../../discord/command.js";
 import type { CommandServices } from "../../discord/command-registry.js";
 import { createHelpCategoryMenu, helpButtonId, helpCategoriesId, helpMenuId, helpOverview, helpPageIdPrefix } from "./help-button.js";
 import { createHelpCategoriesEmbed, createHelpEmbed, type HelpSection } from "./help-embed.js";
@@ -12,18 +12,33 @@ export function createHelpCommand(getSections: (services: HelpServices, interact
   return {
     data: new SlashCommandBuilder()
       .setName("help")
-      .setDescription("Browse Cino Bot's commands and examples."),
+      .setDescription("Browse Cino Bot's commands or get help for a specific command.")
+      .addStringOption((option) => option.setName("command")
+        .setDescription("Command name, such as recommend or trending").setMaxLength(40)),
     example: "/help",
     async execute(interaction, services) {
-      await interaction.reply(renderHelp(await getSections(services, interaction)));
+      const sections = await getSections(services, interaction);
+      const name = interaction.options.getString("command")?.trim().toLowerCase().replace(/^\//, "");
+      if (!name) {
+        await interaction.reply(renderHelp(sections));
+        return;
+      }
+
+      for (const section of sections) {
+        const command = section.commands.find(({ data }) => data.name === name);
+        if (!command) continue;
+        await interaction.reply(renderHelp(sections, section, command));
+        return;
+      }
+      await interaction.reply({ content: "I couldn't find that command here. Run `/help` to see available commands.", flags: MessageFlags.Ephemeral });
     },
   };
 }
 
-function renderHelp(sections: HelpSections, section?: HelpSection) {
+function renderHelp(sections: HelpSections, section?: HelpSection, command?: CommandInfo) {
   return {
-    embeds: [section ? createHelpEmbed(section) : createHelpCategoriesEmbed(sections)],
-    components: [createHelpCategoryMenu(sections, section?.id)],
+    embeds: [section ? createHelpEmbed(section, command) : createHelpCategoriesEmbed(sections)],
+    components: [createHelpCategoryMenu(sections, command ? null : section?.id)],
   };
 }
 

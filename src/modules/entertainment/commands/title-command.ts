@@ -21,6 +21,12 @@ export function createTitleCommand(
           .setMaxLength(200),
       ),
     example: `/${mediaType} title:${exampleTitle}`,
+    help: {
+      instructions: [
+        "Enter a title to see details, cast, a trailer, and watch listings when available.",
+        "Use **Save to list** when watchlists are enabled.",
+      ],
+    },
     async execute(interaction, { searchTitle, findLetterboxdUrl, watchlistStore }) {
       const query = interaction.options.getString("title", true).trim();
       if (!query) {

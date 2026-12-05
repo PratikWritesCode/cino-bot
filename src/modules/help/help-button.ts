@@ -16,13 +16,13 @@ export function createHelpButton() {
   );
 }
 
-export function createHelpCategoryMenu(sections: readonly HelpSection[], selected?: string) {
+export function createHelpCategoryMenu(sections: readonly HelpSection[], selected: string | null = helpOverview) {
   return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
     new StringSelectMenuBuilder()
       .setCustomId(helpMenuId)
       .setPlaceholder("Choose a command category")
       .addOptions(
-        { label: "All categories", value: helpOverview, default: selected === undefined },
+        { label: "All categories", value: helpOverview, default: selected === helpOverview },
         ...sections.map(({ id, title, description, emoji }) => ({
           label: title,
           value: id,

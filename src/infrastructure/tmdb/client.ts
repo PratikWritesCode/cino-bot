@@ -232,6 +232,37 @@ export function createTmdbClient(token: string): EntertainmentServices & TitleDi
       }
       return [...titles.values()];
     },
+    async getRecommendationCandidates(mediaType, filters) {
+      const operation = `TMDB ${mediaType} recommendations`;
+      const parameters: Record<string, string> = {
+        include_adult: "false",
+        sort_by: "popularity.desc",
+        "vote_count.gte": mediaType === "movie" ? "50" : "20",
+        [mediaType === "movie" ? "primary_release_date.lte" : "first_air_date.lte"]: new Date().toISOString().slice(0, 10),
+      };
+      if (filters.genres.length) parameters.with_genres = filters.genres.join(",");
+      if (filters.excludedGenres.length) parameters.without_genres = filters.excludedGenres.join(",");
+      if (filters.language) parameters.with_original_language = filters.language;
+      if (filters.maxMinutes !== undefined) parameters["with_runtime.lte"] = filters.maxMinutes.toString();
+
+      async function discover(page: number) {
+        const body = await request(`discover/${mediaType}`, { ...parameters, page: page.toString() }, operation) as SearchPage | null;
+        if (!Array.isArray(body?.results)) throw new Error(`${operation} returned an invalid results list.`);
+        return body;
+      }
+
+      const firstPage = await discover(1);
+      const pageCount = Math.min(firstPage.total_pages ?? 1, 10);
+      const extraResults = pageCount > 1
+        ? (await discover(2 + Math.floor(Math.random() * (pageCount - 1)))).results
+        : [];
+      const candidates = new Map<number, TitleSummary>();
+      for (const result of [...firstPage.results, ...extraResults]) {
+        const title = result && summarizeTitle(result, mediaType);
+        if (title) candidates.set(title.id, title);
+      }
+      return [...candidates.values()];
+    },
     async getTitleDetails(mediaType, id) {
       const details = await fetchDetails(mediaType, id);
       if (!details) return null;

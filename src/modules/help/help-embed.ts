@@ -20,8 +20,8 @@ export function createHelpCategoriesEmbed(sections: readonly HelpSection[]) {
     .addFields(sections.map(({ title, description, emoji }) => ({ name: `${emoji} ${title}`, value: description })));
 }
 
-export function createHelpEmbed(section: HelpSection) {
-  const fields = section.commands.flatMap(({ data, example }) => {
+export function createHelpEmbed(section: HelpSection, command?: CommandInfo) {
+  const fields = (command ? [command] : section.commands).flatMap(({ data, example, help }) => {
     const subcommands = data.toJSON().options?.filter((option) => option.type === ApplicationCommandOptionType.Subcommand);
     if (subcommands?.length) {
       if (section.compactSubcommands) {
@@ -29,10 +29,15 @@ export function createHelpEmbed(section: HelpSection) {
       }
       return subcommands.map(({ name, description }) => ({ name: `/${data.name} ${name}`, value: description }));
     }
-    return [{ name: `/${data.name}`, value: example === `/${data.name}` ? data.description : `${data.description}\n\`${example}\`` }];
+    const examples = help ? [example, ...(help.examples ?? [])] : example === `/${data.name}` ? [] : [example];
+    const value = [
+      ...(help?.instructions ?? [data.description]),
+      ...examples.map((item) => `\`${item}\``),
+    ].join("\n");
+    return [{ name: `/${data.name}`, value }];
   });
-  const description = [section.description, section.instructions];
-  const embed = createEmbed(`${section.emoji} ${section.title}`).addFields(fields);
+  const description = command ? [section.instructions] : [section.description, section.instructions];
+  const embed = createEmbed(command ? `Help for /${command.data.name}` : `${section.emoji} ${section.title}`).addFields(fields);
 
   if (section.tmdbCredits) {
     description.push(`Watch listings show availability in the ${defaultWatchRegion.name}.`);
@@ -46,5 +51,6 @@ export function createHelpEmbed(section: HelpSection) {
       });
   }
 
-  return embed.setDescription(description.filter(Boolean).join("\n\n"));
+  const text = description.filter(Boolean).join("\n\n");
+  return text ? embed.setDescription(text) : embed;
 }

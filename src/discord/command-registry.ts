@@ -34,7 +34,7 @@ export async function getHelpSections(
     },
     {
       id: "entertainment", title: "Movies & TV", emoji: "🎬",
-      description: "Browse trending titles, find trailers, and see where to watch.", commands: entertainmentCommands, tmdbCredits: true,
+      description: "Look up titles, browse trending charts, and get recommendations.", commands: entertainmentCommands, tmdbCredits: true,
     },
     {
       id: "watchlists", title: "Watchlists", emoji: "📋",

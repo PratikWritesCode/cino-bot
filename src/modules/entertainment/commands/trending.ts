@@ -67,7 +67,14 @@ export const trendingCommand: Command<Pick<EntertainmentServices, "getTrendingTi
       .setName("period")
       .setDescription("Which time window to show (default: this week)")
       .addChoices({ name: "Today", value: "today" }, { name: "This week", value: "week" })),
-  example: "/trending type:tv period:today",
+  example: "/trending",
+  help: {
+    instructions: [
+      "Defaults to this week’s movies. Choose `type:tv` for TV shows or `period:today` for daily rankings.",
+      "Browse up to 20 titles, 10 per page. Use the dropdown to open a title’s details.",
+    ],
+    examples: ["/trending type:tv period:today"],
+  },
   async execute(interaction, { getTrendingTitles }) {
     const mediaType = interaction.options.getString("type") === "tv" ? "tv" : "movie";
     const period = interaction.options.getString("period") === "today" ? "day" : "week";

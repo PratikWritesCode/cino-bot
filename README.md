@@ -23,11 +23,12 @@ Cino Bot is a TypeScript Discord bot for movie and TV lookups, trailers, regiona
 
 | Command | What it does |
 | --- | --- |
-| `/help` | Browse commands by category. The **Help** button on `/ping` opens the same guide. |
+| `/help` | Browse commands by category or use `command:recommend` for a specific command. The **Help** button on `/ping` opens the guide. |
 | `/ping` | Check that the bot is online. |
 | `/movie title:Arrival` | Show movie details, cast, a trailer, and watch listings when available. |
 | `/tv title:Severance` | Show series details, cast, a trailer, and watch listings when available. |
 | `/trending` | Browse this week's top 20 trending movies on TMDB, 10 per page. Use `type:tv` for TV shows or `period:today` for daily rankings. Pick a title from the dropdown to open its details. |
+| `/recommend` | Browse up to 15 movie recommendations from TMDB, five per page. Use `type:tv` for TV shows, `genre` for a genre, or `taste` for filters like `Korean mystery under two hours, no horror`. Pick a title to open its details. |
 | `/favourites`, `/watching`, `/wishlist`, `/watched` | Show your list in the channel. Use the optional `user` field to view someone else's list. |
 | `/wishlist add:Arrival` | Pick a movie or TV show from up to seven results and save it. All four list commands accept `add`. |
 | `/economy daily` | Claim 1,000 Cine Coins every 24 hours. |

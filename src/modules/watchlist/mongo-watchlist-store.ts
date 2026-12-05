@@ -106,5 +106,13 @@ export async function createMongoWatchlistStore(client: MongoClient): Promise<Wa
         .toArray();
       return results.map(({ title, watchedAt }) => ({ ...title, watchedAt }));
     },
+
+    async watchedIds(userId, mediaType, ids) {
+      const results = await entries.find({
+        _id: { $in: ids.map((id) => `${userId}:${mediaType}:${id}`) },
+        status: "watched",
+      }).project<{ title: { id: number } }>({ _id: 0, "title.id": 1 }).toArray();
+      return results.map(({ title }) => title.id);
+    },
   };
 }

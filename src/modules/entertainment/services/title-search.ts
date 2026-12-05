@@ -1,3 +1,5 @@
+import type { RecommendationFilters } from "./recommendation-filters.js";
+
 export type MediaType = "movie" | "tv";
 export type TrendingPeriod = "day" | "week";
 export const trendingChartSize = 20;
@@ -59,6 +61,7 @@ export interface EntertainmentServices {
   searchTitle: TitleSearch;
   findLetterboxdUrl?: LetterboxdLookup;
   getTrendingTitles(mediaType: MediaType, period: TrendingPeriod): Promise<TitleSummary[]>;
+  getRecommendationCandidates(mediaType: MediaType, filters: RecommendationFilters): Promise<TitleSummary[]>;
 }
 
 export interface TitleDiscovery {

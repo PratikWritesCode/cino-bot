@@ -26,6 +26,7 @@ export interface WatchlistStore {
   remove(userId: string, list: Watchlist, mediaType: MediaType, id: number): Promise<boolean>;
   count(userId: string, list: Watchlist): Promise<number>;
   list(userId: string, list: Watchlist, offset: number, limit: number): Promise<SavedTitle[]>;
+  watchedIds(userId: string, mediaType: MediaType, ids: readonly number[]): Promise<number[]>;
 }
 
 export interface WatchlistServices extends TitleDiscovery {
