@@ -42,9 +42,9 @@ export async function getHelpSections(
       instructions: "Run a list command by itself to see your list. Use `user` to view someone else's or `add` to find and save a title. You can also use **Save to list** on movie and TV results.",
       commands: watchlistCommands,
     },
-    ...(economy && economy.guildId === interaction.guildId ? [{
+    ...(economy && interaction.guildId ? [{
       id: "economy", title: `${economyCurrencyName} economy`, emoji: await getEconomyCurrencyEmoji(interaction),
-      description: "Earn coins and XP, unlock studio jobs, and see the server leaderboard.",
+      description: "Earn coins and XP, unlock studio jobs, and see the global leaderboard.",
       commands: economyCommands,
       compactSubcommands: true,
     }] : []),

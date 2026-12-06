@@ -1,6 +1,6 @@
 # Cino Bot
 
-Cino Bot is a TypeScript Discord bot for movie and TV lookups, trailers, regional streaming listings, and personal watchlists. Its optional **Cine Coins** economy gives each server member a wallet.
+Cino Bot is a TypeScript Discord bot for movie and TV lookups, trailers, regional streaming listings, and personal watchlists. Its optional **Cine Coins** economy gives each Discord user one wallet across the bot's servers.
 
 ## Quick start
 
@@ -14,9 +14,9 @@ Cino Bot is a TypeScript Discord bot for movie and TV lookups, trailers, regiona
 | `DISCORD_TOKEN` | The token from your Discord application's **Bot** tab |
 | `DISCORD_APPLICATION_ID` | The **Application ID** from **General Information** |
 | `TMDB_READ_ACCESS_TOKEN` | The [TMDB API Read Access Token](https://developer.themoviedb.org/docs/authentication-application) |
-| `ECONOMY_GUILD_ID` | Optional. The Discord server ID for the guild-only `/economy` and `/stream` commands. |
-| `MONGODB_URI` | MongoDB connection string. Required for watchlists and when `ECONOMY_GUILD_ID` is set. |
-| `STREAM_CHANNEL_IDS` | Optional. Comma-separated movie voice channel IDs in the configured economy server. |
+| `ECONOMY_GUILD_ID` | Discord server ID for movie hosting and for removing a legacy guild registration of `/economy`. Required when `STREAM_CHANNEL_IDS` is set. |
+| `MONGODB_URI` | MongoDB connection string. Enables watchlists and the global economy. Required for movie hosting. |
+| `STREAM_CHANNEL_IDS` | Optional. Comma-separated movie voice channel IDs in the configured hosting server. |
 | `STREAM_TIMEZONE` | Timezone for streaming reward days. Defaults to `UTC`. |
 
 ## Commands
@@ -37,7 +37,7 @@ Cino Bot is a TypeScript Discord bot for movie and TV lookups, trailers, regiona
 | `/economy jobs` | List studio jobs and pay. Use `user` to check another member's job unlocks. |
 | `/economy job` | Choose an unlocked job. |
 | `/economy balance` | Show your balance in the channel. Use `user` to view another member. |
-| `/economy leaderboard [category]` | See the top ten wallets by Cine Coins or studio levels by total shift XP. Defaults to Wallet. |
+| `/economy leaderboard [category]` | See the global top ten wallets by Cine Coins or studio levels by total shift XP. Defaults to Wallet. |
 | `/stream profile` | See all-time, weekly, and monthly streams and points, plus streaks. Use `user` to view another member. |
 | `/stream leaderboard` | Browse hosts by points, ten per page. Use `period` to rank by this week or this month. |
 
@@ -47,7 +47,7 @@ With `MONGODB_URI` set, **Save to list** appears on movie and TV results. A titl
 
 ## Enable Cine Coins
 
-Members start at level 1 as a Production Assistant. Each successful shift earns 10 XP, and every 30 XP adds a level until level 30. At level 30, shifts continue to earn coins. Use `/economy job` to switch to a higher-paying role after unlocking it. Balances, jobs, and XP are tracked per server. Wallets created before job progression keep their balances and cooldowns and start at level 1 with zero XP.
+Members start at level 1 as a Production Assistant. Each successful shift earns 10 XP, and every 30 XP adds a level until level 30. At level 30, shifts continue to earn coins. Use `/economy job` to switch to a higher-paying role after unlocking it. Your balance, job, XP, and reward cooldowns follow you across servers. Bots connected to the same MongoDB database share the economy.
 
 | Studio job | Unlock level | Cine Coins per shift |
 | --- | ---: | ---: |
@@ -63,7 +63,11 @@ Members start at level 1 as a Production Assistant. Each successful shift earns 
 | Studio Head | 30 | 7,000 |
 
 1. In MongoDB Atlas, create a database user with `readWrite` access to `film_cord` and allow the bot host's public IP in the project IP access list. Copy the Node.js driver URI from **Connect → Drivers**. [Atlas setup guide](https://www.mongodb.com/docs/atlas/driver-connection/)
-2. Set `ECONOMY_GUILD_ID` and `MONGODB_URI` in the file for the bot you want to enable it on. Run the matching economy registration command below, then restart that bot. It connects to MongoDB at startup and creates `film_cord.economy_wallets` on the first successful claim.
+2. Set `MONGODB_URI` in the file for the bot you want to enable it on. Run the matching global registration command below, then start the bot. `/economy` is available in every server where the bot is installed.
+
+When upgrading, stop bot instances that still write to guild wallets before starting the new version against the same database. On startup, it copies guild wallets from `film_cord.economy_wallets` to `film_cord.economy_global_wallets`. The import adds balances and XP across guilds, caps XP at level 30, keeps the job from the guild wallet with the most XP, and preserves the latest daily and shift cooldowns. Wallets from before job progression start at level 1 with zero XP. The original guild wallets remain in MongoDB, and restarting the bot preserves changes to the global wallets.
+
+Keep `ECONOMY_GUILD_ID` set to the former economy server for the first global registration. The registration script removes that server's old `/economy` command so Discord shows the global command.
 
 ## Enable movie hosting rewards
 
@@ -79,7 +83,7 @@ Start Discord Go Live in a configured channel and keep streaming there for 60 co
 | --- | --- | --- |
 | Run the bot | `npm run dev` | `npm run build`, then `npm start` |
 | Register global commands | `npm run register:global` | `npm run register:global:prod` |
-| Register `/economy` and optional `/stream` in the configured server | `npm run register:economy` | `npm run register:economy:prod` |
+| Register global commands and `/stream` in the configured hosting server | `npm run register:economy` | `npm run register:economy:prod` |
 
 Test commands read bot settings exclusively from `.env.test`. Run `npm run typecheck` to check TypeScript. Rerun the matching registration script when a slash command definition changes. Global registration replaces the selected application's global command list.
 

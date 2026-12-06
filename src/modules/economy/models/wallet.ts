@@ -18,9 +18,8 @@ export interface WalletClaim {
 }
 
 export interface WalletDocument {
-  // One wallet per Discord server and user. The key is "guildId:userId".
+  // One wallet per Discord user. The key is their user ID.
   _id: string;
-  guildId: string;
   userId: string;
   balance: number;
   workXp?: number;
@@ -29,7 +28,6 @@ export interface WalletDocument {
 }
 
 export interface RewardRequest {
-  guildId: string;
   userId: string;
   kind: RewardKind;
   interactionId: string;
@@ -60,15 +58,14 @@ export interface WalletProfile {
 }
 
 export interface WalletStore {
-  profile(guildId: string, userId: string): Promise<WalletProfile>;
-  selectJob(guildId: string, userId: string, job: StudioJob): Promise<boolean>;
+  profile(userId: string): Promise<WalletProfile>;
+  selectJob(userId: string, job: StudioJob): Promise<boolean>;
   claim(request: RewardRequest): Promise<RewardResult>;
-  completeShift(guildId: string, userId: string, interactionId: string, won: boolean): Promise<Pick<RewardResult, "amount" | "balance">>;
-  topTen(guildId: string): Promise<WalletBalance[]>;
-  topTenByXp(guildId: string): Promise<WalletWorkXp[]>;
+  completeShift(userId: string, interactionId: string, won: boolean): Promise<Pick<RewardResult, "amount" | "balance">>;
+  topTen(): Promise<WalletBalance[]>;
+  topTenByXp(): Promise<WalletWorkXp[]>;
 }
 
 export interface EconomyServices {
-  guildId: string;
   wallets: WalletStore;
 }

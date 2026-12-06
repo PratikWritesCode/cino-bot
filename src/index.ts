@@ -11,10 +11,9 @@ import { trackStreams } from "./modules/streaming/track-streams.js";
 import { createMongoWatchlistStore } from "./modules/watchlist/mongo-watchlist-store.js";
 
 const token = requireEnv("DISCORD_TOKEN");
-const guildId = optionalEnv("ECONOMY_GUILD_ID");
 const streamingConfig = readStreamingConfig();
 const tmdb = createTmdbClient(requireEnv("TMDB_READ_ACCESS_TOKEN"));
-const mongoUri = guildId ? requireEnv("MONGODB_URI") : optionalEnv("MONGODB_URI");
+const mongoUri = streamingConfig ? requireEnv("MONGODB_URI") : optionalEnv("MONGODB_URI");
 const mongoClient = mongoUri ? await connectMongoDatabase(mongoUri) : undefined;
 
 if (mongoClient) {
@@ -32,7 +31,7 @@ const services = {
   ...tmdb,
   findLetterboxdUrl,
   watchlistStore,
-  economy: guildId && mongoClient ? { guildId, wallets: createMongoWalletStore(mongoClient) } : undefined,
+  economy: mongoClient ? { wallets: await createMongoWalletStore(mongoClient) } : undefined,
   streaming: streamingConfig && mongoClient
     ? { ...streamingConfig, store: await createStreamStore(mongoClient, streamingConfig.guildId) }
     : undefined,

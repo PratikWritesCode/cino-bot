@@ -1,4 +1,4 @@
-import { formatEmoji, SlashCommandBuilder, time, TimestampStyles } from "discord.js";
+import { escapeMarkdown, formatEmoji, InteractionContextType, SlashCommandBuilder, time, TimestampStyles } from "discord.js";
 import type { Command } from "../../../discord/command.js";
 import { createEmbed } from "../../../helpers/create-embed.js";
 import { findOrRefreshCustomEmoji, type GuildEmojiContext } from "../../../helpers/find-custom-emoji.js";
@@ -29,6 +29,7 @@ function formatJob({ name, level, pay }: StudioJob, emoji: string): string {
 export const economyCommand: Command<EconomyServices> = {
   data: new SlashCommandBuilder()
     .setName("economy")
+    .setContexts(InteractionContextType.Guild)
     .setDescription(`Earn ${economyCurrencyName}, level up, and unlock higher-paying studio jobs.`)
     .addSubcommand((option) => option.setName("daily")
       .setDescription(`Collect ${rewards.daily.amount.toLocaleString("en-US")} ${economyCurrencyName} every 24 hours.`))
@@ -43,29 +44,31 @@ export const economyCommand: Command<EconomyServices> = {
         .addChoices(studioJobs.map(({ id, name, level }) => ({ name: `${name} (Level ${level})`, value: id })))))
     .addSubcommand((option) => option.setName("balance").setDescription(`See a member's ${economyCurrencyName} balance.`)
       .addUserOption((user) => user.setName("user").setDescription("Whose balance to view. Defaults to you.")))
-    .addSubcommand((option) => option.setName("leaderboard").setDescription("See the server's top ten wallets or studio levels.")
+    .addSubcommand((option) => option.setName("leaderboard").setDescription("See the global top ten wallets or studio levels.")
       .addStringOption((category) => category.setName("category").setDescription("Which leaderboard to view. Defaults to Wallet.")
         .addChoices({ name: "Wallet", value: "wallet" }, { name: "Levels", value: "levels" }))),
   example: "/economy daily",
 
-  async execute(interaction, { guildId, wallets }) {
+  async execute(interaction, { wallets }) {
     const action = interaction.options.getSubcommand();
     await interaction.deferReply();
     if (action === "leaderboard") {
       const levels = interaction.options.getString("category") === "levels";
       const coinEmoji = levels ? "" : await getEconomyCurrencyEmoji(interaction, 5_000);
       const leaders = levels
-        ? (await wallets.topTenByXp(guildId)).map(({ userId, workXp }) => ({
+        ? (await wallets.topTenByXp()).map(({ userId, workXp }) => ({
           userId, score: `Level ${workLevel(workXp)} · ${workXp.toLocaleString("en-US")} XP`,
         }))
-        : (await wallets.topTen(guildId)).map(({ userId, balance }) => ({
+        : (await wallets.topTen()).map(({ userId, balance }) => ({
           userId, score: balance.toLocaleString("en-US"),
         }));
-      const embed = createEmbed(levels ? "🏆 Studio Levels Leaderboard" : "🏆 Wallet Leaderboard");
+      const embed = createEmbed(levels ? "🏆 Global Studio Levels Leaderboard" : "🏆 Global Wallet Leaderboard");
       if (leaders.length) {
-        const rows = leaders.map(({ userId, score }, index) =>
-          `${index + 1}. <@${userId}> · ${index < 3 ? `**${score}**` : score}`,
-        );
+        const rows = await Promise.all(leaders.map(async ({ userId, score }, index) => {
+          const user = await interaction.client.users.fetch(userId).catch(() => undefined);
+          const name = user ? escapeMarkdown(user.username) : `User ${userId}`;
+          return `${index + 1}. ${name} · ${index < 3 ? `**${score}**` : score}`;
+        }));
         const topThree = rows.slice(0, 3).join("\n");
         const remaining = rows.slice(3).join("\n");
         const rowsText = remaining ? `${topThree}\n\n${remaining}` : topThree;
@@ -92,7 +95,7 @@ export const economyCommand: Command<EconomyServices> = {
         await interaction.editReply("That studio job is unavailable. Run `/economy jobs` to see the current jobs.");
         return;
       }
-      const selected = await wallets.selectJob(guildId, userId, job);
+      const selected = await wallets.selectJob(userId, job);
       await interaction.editReply(selected
         ? `You're now working as **${job.name}** for up to **${formatCoins(job.pay, coinEmoji)}** per shift.`
         : `**${job.name}** unlocks at level **${job.level}**. Work shifts to earn XP.`);
@@ -103,7 +106,7 @@ export const economyCommand: Command<EconomyServices> = {
       const targetId = interaction.options.getUser("user")?.id ?? userId;
       const ownProfile = targetId === userId;
       const member = `<@${targetId}>`;
-      const { balance, job, workXp } = await wallets.profile(guildId, targetId);
+      const { balance, job, workXp } = await wallets.profile(targetId);
       const level = workLevel(workXp);
       if (action === "balance") {
         const owner = ownProfile ? "Your" : `${member}'s`;
@@ -149,7 +152,6 @@ export const economyCommand: Command<EconomyServices> = {
 
     if (action === "daily" || action === "shift") {
       const result = await wallets.claim({
-        guildId,
         userId,
         kind: action,
         interactionId: interaction.id,
@@ -173,9 +175,9 @@ export const economyCommand: Command<EconomyServices> = {
       let game: Awaited<ReturnType<typeof playShiftGame>> | undefined;
       let payout: Awaited<ReturnType<typeof wallets.completeShift>>;
       try {
-        game = await playShiftGame(interaction, `${guildId}:${userId}`, result.shiftNumber ?? 1);
+        game = await playShiftGame(interaction, userId, result.shiftNumber ?? 1);
       } finally {
-        payout = await wallets.completeShift(guildId, userId, interaction.id, game?.won ?? false);
+        payout = await wallets.completeShift(userId, interaction.id, game?.won ?? false);
       }
 
       const level = workLevel(result.workXp);

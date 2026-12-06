@@ -24,7 +24,6 @@ export async function handleInteraction(
   }
 
   try {
-    const economy = services.economy?.guildId === interaction.guildId ? services.economy : undefined;
     if (!interaction.isChatInputCommand()) {
       if (interaction.customId.startsWith(watchlistPrefix)) {
         await handleWatchlistInteraction(interaction, services);
@@ -58,7 +57,8 @@ export async function handleInteraction(
       return;
     }
 
-    if (economy) {
+    const economy = services.economy;
+    if (economy && interaction.guildId) {
       const economyCommand = economyCommands.find(({ data }) => data.name === interaction.commandName);
       if (economyCommand) {
         await economyCommand.execute(interaction, economy);
