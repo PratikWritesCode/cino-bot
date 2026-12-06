@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, escapeMarkdown, MessageFlags, SlashCommandBuilder, StringSelectMenuBuilder, type AutocompleteInteraction, type ButtonInteraction, type ChatInputCommandInteraction, type StringSelectMenuInteraction } from "discord.js";
 import type { Command } from "../../../discord/command.js";
-import { createEmbed } from "../../../helpers/create-embed.js";
+import { createEmbed, embedMessage } from "../../../helpers/create-embed.js";
 import { titleLabel } from "../../watchlist/components.js";
 import type { WatchlistServices } from "../../watchlist/watchlist.js";
 import { renderTitleReply } from "../embeds/title-embed.js";
@@ -49,8 +49,9 @@ function renderRecommendationPage(key: string, session: RecommendationSession, p
     id: title.id,
   }));
   const isMovie = session.mediaType === "movie";
-  const embed = createEmbed(isMovie ? "Movie recommendations" : "TV show recommendations")
-    .setDescription(entries.map(({ number, label }) => `${number}. ${escapeMarkdown(label.slice(0, 160))}`).join("\n"))
+  const rows = entries.map(({ number, label }) => `**${number}.** ${escapeMarkdown(label.slice(0, 160))}`).join("\n");
+  const embed = createEmbed(isMovie ? "🎬 Movie recommendations" : "📺 TV show recommendations")
+    .setDescription(session.filterSummary ? `🔎 ${session.filterSummary}\n\n${rows}` : rows)
     .setFooter({ text: `Page ${page + 1} of ${pageCount} • ${session.titles.length} ${session.titles.length === 1 ? "title" : "titles"}` });
 
   const picker = new StringSelectMenuBuilder()
@@ -69,7 +70,7 @@ function renderRecommendationPage(key: string, session: RecommendationSession, p
         .setLabel("Next").setStyle(ButtonStyle.Secondary).setDisabled(page + 1 === pageCount),
     ));
   }
-  return { content: session.filterSummary, embeds: [embed], components, allowedMentions: { parse: [] } };
+  return { content: null, embeds: [embed], components, allowedMentions: { parse: [] } };
 }
 
 export const recommendCommand: Command<RecommendationServices> = {
@@ -98,7 +99,7 @@ export const recommendCommand: Command<RecommendationServices> = {
     const taste = interaction.options.getString("taste")?.trim() ?? "";
     const parsed = parseRecommendationFilters(mediaType, genre, taste);
     if (parsed.error !== undefined) {
-      await interaction.reply({ content: parsed.error, flags: MessageFlags.Ephemeral });
+      await interaction.reply({ ...embedMessage("⚠️ Check your filters", parsed.error), flags: MessageFlags.Ephemeral });
       return;
     }
 
@@ -115,7 +116,7 @@ export const recommendCommand: Command<RecommendationServices> = {
       if (title) titles.push(title);
     }
     if (!titles.length) {
-      await interaction.editReply("I couldn't find any recommendations in this sample. Try again or broaden your filters.");
+      await interaction.editReply(embedMessage("🔎 No recommendations found", "Try again or broaden your filters."));
       return;
     }
 
@@ -148,18 +149,18 @@ export async function handleRecommendationInteraction(
   const session = sessions.get(key);
   if (!session || session.expiresAt <= Date.now()) {
     sessions.delete(key);
-    await interaction.reply({ content: "This recommendation list has expired. Run `/recommend` for a new list.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ ...embedMessage("⌛ Recommendations expired", "Run `/recommend` for a new list."), flags: MessageFlags.Ephemeral });
     return;
   }
 
   if (interaction.isButton()) {
     if (session.ownerId !== interaction.user.id) {
-      await interaction.reply({ content: "Only the person who requested this list can turn its pages.", flags: MessageFlags.Ephemeral });
+      await interaction.reply({ ...embedMessage("🔒 List controls", "Only the person who requested this list can turn its pages."), flags: MessageFlags.Ephemeral });
       return;
     }
     const page = Number(pageValue);
     if (!Number.isInteger(page) || page < 0 || page * titlesPerPage >= session.titles.length) {
-      await interaction.reply({ content: "This recommendation page is unavailable.", flags: MessageFlags.Ephemeral });
+      await interaction.reply({ ...embedMessage("⚠️ Page unavailable", "Run `/recommend` for a new list."), flags: MessageFlags.Ephemeral });
       return;
     }
     await interaction.update(renderRecommendationPage(key, session, page));
@@ -168,13 +169,13 @@ export async function handleRecommendationInteraction(
 
   const selected = session.titles.find(({ id }) => id.toString() === interaction.values[0]);
   if (!selected) {
-    await interaction.reply({ content: "This title is unavailable.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ ...embedMessage("⚠️ Title unavailable", "Choose another recommendation."), flags: MessageFlags.Ephemeral });
     return;
   }
   await interaction.deferReply();
   const title = await getTitleDetails(selected.mediaType, selected.id);
   if (!title) {
-    await interaction.editReply("This title is no longer available on TMDB.");
+    await interaction.editReply(embedMessage("⚠️ Title unavailable", "TMDB no longer lists this title."));
     return;
   }
   await interaction.editReply(await renderTitleReply(interaction, selected.mediaType, title, findLetterboxdUrl, Boolean(watchlistStore)));

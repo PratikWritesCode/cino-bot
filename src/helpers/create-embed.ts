@@ -6,3 +6,7 @@ export function createEmbed(title: string): EmbedBuilder {
     .setAuthor({ name: "Cino Bot" })
     .setTitle(title);
 }
+
+export function embedMessage(title: string, description: string) {
+  return { embeds: [createEmbed(title).setDescription(description)] };
+}

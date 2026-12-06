@@ -1,4 +1,5 @@
 import type { Interaction } from "discord.js";
+import { embedMessage } from "../helpers/create-embed.js";
 import { handleShiftGameButton, shiftGamePrefix } from "../modules/economy/commands/shift-game.js";
 import { handleShopPurchase, shopPurchasePrefix } from "../modules/economy/commands/shop.js";
 import { economyCommands } from "../modules/economy/index.js";
@@ -69,19 +70,19 @@ export async function handleInteraction(
       }
     }
 
-    await interaction.reply("This command is currently unavailable.");
+    await interaction.reply(embedMessage("⚠️ Command unavailable", "Use `/help` to see the commands available here."));
   } catch (error) {
     console.error("Interaction failed.", error instanceof Error ? error.message : "");
 
-    const content = error instanceof TitleServiceUnavailableError
-      ? "TMDB is temporarily unavailable for title lookups."
-      : "Cino Bot couldn't complete that request. Try again in a moment.";
+    const reply = error instanceof TitleServiceUnavailableError
+      ? embedMessage("⚠️ TMDB unavailable", "Title lookups are temporarily unavailable. Try again in a moment.")
+      : embedMessage("⚠️ Request incomplete", "Cino Bot couldn’t complete that request. Try again in a moment.");
     if (interaction.replied) {
-      await interaction.followUp({ content });
+      await interaction.followUp(reply);
     } else if (interaction.deferred) {
-      await interaction.editReply({ content });
+      await interaction.editReply({ ...reply, content: null });
     } else {
-      await interaction.reply({ content });
+      await interaction.reply(reply);
     }
   }
 }

@@ -1,6 +1,6 @@
 import { escapeMarkdown, SlashCommandBuilder, time, TimestampStyles, type InteractionEditReplyOptions } from "discord.js";
 import type { Command } from "../../discord/command.js";
-import { createEmbed } from "../../helpers/create-embed.js";
+import { createEmbed, embedMessage } from "../../helpers/create-embed.js";
 import type { TitleSummary } from "../entertainment/services/title-search.js";
 import { createTitlePicker, createWatchlistPagination, titleLabel } from "./components.js";
 import { watchlistNames, watchlists, watchlistUnavailable, type Watchlist, type WatchlistServices, type WatchlistStore } from "./watchlist.js";
@@ -30,6 +30,7 @@ export async function renderWatchlist(
   list: Watchlist,
   requestedPage: number,
   viewerId: string,
+  notice?: string,
 ): Promise<InteractionEditReplyOptions> {
   const titleCount = await store.count(userId, list);
   const pageCount = Math.max(1, Math.ceil(titleCount / titlesPerPage));
@@ -37,7 +38,7 @@ export async function renderWatchlist(
   const offset = page * titlesPerPage;
   const titles = await store.list(userId, list, offset, titlesPerPage);
   if (page > 0 && titles.length === 0) {
-    return renderWatchlist(store, userId, list, 0, viewerId);
+    return renderWatchlist(store, userId, list, 0, viewerId, notice);
   }
   const rows = titles.map((title, index) => {
     const label = escapeMarkdown(titleLabel(title).slice(0, 130))
@@ -59,9 +60,9 @@ export async function renderWatchlist(
   }
   return {
     content: null,
-    embeds: [createEmbed(watchlistNames[list])
+    embeds: [createEmbed(`📋 ${watchlistNames[list]}`)
       .setDescription(`<@${userId}>\n\n${entries}`)
-      .setFooter({ text: `Page ${page + 1} of ${pageCount}` })],
+      .setFooter({ text: [notice, `Page ${page + 1} of ${pageCount}`].filter(Boolean).join(" · ") })],
     components: [
       ...components,
       ...(pageCount > 1 ? [createWatchlistPagination(list, userId, page, page + 1 < pageCount)] : []),
@@ -84,14 +85,14 @@ export const watchlistCommands: readonly Command<WatchlistServices>[] = watchlis
   example: `/${list} add:Arrival`,
   async execute(interaction, { watchlistStore, searchCandidates }) {
     if (!watchlistStore) {
-      await interaction.reply(watchlistUnavailable);
+      await interaction.reply(embedMessage("⚠️ Watchlists unavailable", watchlistUnavailable));
       return;
     }
 
     const query = interaction.options.getString("add")?.trim();
     const target = interaction.options.getUser("user");
     if (query && target) {
-      await interaction.reply("Use `user` to view a list, or `add` to save a title to your own list.");
+      await interaction.reply(embedMessage("📋 Choose an action", "Use `user` to view a list, or `add` to save a title to your own list."));
       return;
     }
 
@@ -104,12 +105,12 @@ export const watchlistCommands: readonly Command<WatchlistServices>[] = watchlis
 
     const candidates = await searchCandidates(query);
     if (!candidates.length) {
-      await interaction.editReply("No matching movies or TV shows. Try a different title.");
+      await interaction.editReply(embedMessage("🔎 No matching titles", "Try a different movie or TV show title."));
       return;
     }
 
     await interaction.editReply({
-      content: `Choose the title to add to **${watchlistNames[list]}**.`,
+      ...embedMessage("🎬 Choose a title", `Select the title to add to **${watchlistNames[list]}**.`),
       components: [createTitlePicker(`pick:${list}`, "Choose the movie or TV show", candidates)],
     });
   },

@@ -1,5 +1,6 @@
 import { SlashCommandBuilder } from "discord.js";
 import type { Command } from "../../../discord/command.js";
+import { embedMessage } from "../../../helpers/create-embed.js";
 import type { WatchlistServices } from "../../watchlist/watchlist.js";
 import { renderTitleReply } from "../embeds/title-embed.js";
 import type { EntertainmentServices, MediaType } from "../services/title-search.js";
@@ -30,7 +31,7 @@ export function createTitleCommand(
     async execute(interaction, { searchTitle, findLetterboxdUrl, watchlistStore }) {
       const query = interaction.options.getString("title", true).trim();
       if (!query) {
-        await interaction.reply("Enter a title to search for.");
+        await interaction.reply(embedMessage("🔎 Title required", "Enter a title to search for."));
         return;
       }
 
@@ -38,7 +39,7 @@ export function createTitleCommand(
       const result = await searchTitle(mediaType, query);
       if (!result) {
         const label = mediaType === "movie" ? "movie" : "TV show";
-        await interaction.editReply(`I couldn't find a matching ${label}. Try another title.`);
+        await interaction.editReply(embedMessage("🔎 No matching title", `I couldn’t find a matching ${label}. Try another title.`));
         return;
       }
       await interaction.editReply(await renderTitleReply(interaction, mediaType, result, findLetterboxdUrl, Boolean(watchlistStore)));

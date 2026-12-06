@@ -1,5 +1,5 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, type ButtonInteraction, type ChatInputCommandInteraction } from "discord.js";
-import { createEmbed } from "../../../helpers/create-embed.js";
+import { createEmbed, embedMessage } from "../../../helpers/create-embed.js";
 import { rewards } from "../models/wallet.js";
 import { selectShiftGame, type GameStep, type ShiftGameName } from "./shift-challenges.js";
 
@@ -83,16 +83,16 @@ export async function handleShiftGameButton(interaction: ButtonInteraction) {
   const [roundId = "", step = "", index = ""] = interaction.customId.slice(shiftGamePrefix.length).split(":");
   const round = activeRounds.get(roundId);
   if (!round) {
-    await interaction.reply({ content: "This shift game has ended.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ ...embedMessage("⌛ Shift ended", "This shift is already over."), flags: MessageFlags.Ephemeral });
     return;
   }
   if (round.userId !== interaction.user.id) {
-    await interaction.reply({ content: "Only the player who started this shift can answer.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ ...embedMessage("🔒 Shift belongs to another player", "Use `/economy shift` to play your own round."), flags: MessageFlags.Ephemeral });
     return;
   }
   const choice = /^[0-2]$/.test(index) ? round.choices[Number(index)] : undefined;
   if (step !== String(round.stepIndex) || !choice) {
-    await interaction.reply({ content: "That step has ended. Use the current buttons.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ ...embedMessage("⌛ Step ended", "Use the current buttons to answer."), flags: MessageFlags.Ephemeral });
     return;
   }
 

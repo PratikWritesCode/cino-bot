@@ -42,6 +42,7 @@ Cino Bot is a TypeScript Discord bot for movie and TV lookups, trailers, regiona
 | `/dive` | Search the Flooded Set every 60 seconds. Set `deep:true` to use a Dive Lantern. |
 | `/open` | Open a sealed case for a find from its location. Use `case` to choose when you own both types. |
 | `/inventory` | See your gear, loot quantities, and item values. |
+| `/items` | Browse every loot item and its selling price, plus gear purchase prices. |
 | `/sell item`, `/sell duplicates` | Sell a selected item or sell spare loot while keeping one of each item. |
 | `/collection` | Check your Backlot and Flooded Set discoveries and unlock profile trophies. |
 | `/shop` | Browse reusable gear. Use `buy` to choose an item and confirm its price. |

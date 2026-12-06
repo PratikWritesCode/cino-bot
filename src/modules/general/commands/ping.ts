@@ -30,7 +30,7 @@ export const pingCommand: Command = {
     const gatewayLatency = client.ws.ping;
     const operatingSystem = osType().replace("Windows_NT", "Windows").replace("Darwin", "macOS");
     const memoryMiB = process.memoryUsage.rss() / 1_048_576;
-    const embed = createEmbed("Pong!")
+    const embed = createEmbed("🏓 Pong!")
       .setThumbnail(client.user.displayAvatarURL())
       .addFields(
         { name: "Gateway latency", value: gatewayLatency >= 0 ? `${Math.round(gatewayLatency)} ms` : "Unavailable", inline: true },

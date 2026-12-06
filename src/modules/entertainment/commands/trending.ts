@@ -1,6 +1,6 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, escapeMarkdown, MessageFlags, SlashCommandBuilder, StringSelectMenuBuilder, type ButtonInteraction, type StringSelectMenuInteraction } from "discord.js";
 import type { Command } from "../../../discord/command.js";
-import { createEmbed } from "../../../helpers/create-embed.js";
+import { createEmbed, embedMessage } from "../../../helpers/create-embed.js";
 import { titleLabel } from "../../watchlist/components.js";
 import type { WatchlistServices } from "../../watchlist/watchlist.js";
 import { renderTitleReply } from "../embeds/title-embed.js";
@@ -22,7 +22,7 @@ function renderTrendingPage(mediaType: MediaType, period: TrendingPeriod, titles
   }));
   const label = chartNames[mediaType];
   const timeWindow = period === "day" ? "today" : "this week";
-  const embed = createEmbed(`${label} trending on TMDB ${timeWindow}`)
+  const embed = createEmbed(`📈 ${label} trending on TMDB ${timeWindow}`)
     .setDescription(entries.map(({ rank, name }) => `${rank}. ${escapeMarkdown(name.slice(0, 160))}`).join("\n") || "No trending titles found.");
   const components = [];
 
@@ -92,11 +92,11 @@ export async function handleTrendingPage(
   const page = Number(pageValue);
   if ((mediaType !== "movie" && mediaType !== "tv") || (period !== "day" && period !== "week")
     || !Number.isSafeInteger(page) || page < 0) {
-    await interaction.reply({ content: "This trending page is unavailable.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ ...embedMessage("⚠️ Chart page unavailable", "Run `/trending` to open the chart again."), flags: MessageFlags.Ephemeral });
     return;
   }
   if (interaction.message.interactionMetadata?.user.id !== interaction.user.id) {
-    await interaction.reply({ content: "Only the person who opened this chart can turn its pages. Run `/trending` to browse.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ ...embedMessage("🔒 Chart controls", "Only the person who opened this chart can turn its pages. Run `/trending` to browse."), flags: MessageFlags.Ephemeral });
     return;
   }
 
@@ -112,14 +112,14 @@ export async function handleTrendingPicker(
   const mediaType = interaction.customId.slice(trendingPrefix.length);
   const id = Number(interaction.values[0]);
   if ((mediaType !== "movie" && mediaType !== "tv") || !Number.isSafeInteger(id) || id < 1) {
-    await interaction.reply("This title is unavailable.");
+    await interaction.reply(embedMessage("⚠️ Title unavailable", "Choose another title from the chart."));
     return;
   }
 
   await interaction.deferReply();
   const title = await getTitleDetails(mediaType, id);
   if (!title) {
-    await interaction.editReply("This title is no longer available on TMDB.");
+    await interaction.editReply(embedMessage("⚠️ Title unavailable", "TMDB no longer lists this title."));
     return;
   }
   await interaction.editReply(await renderTitleReply(interaction, mediaType, title, findLetterboxdUrl, Boolean(watchlistStore)));

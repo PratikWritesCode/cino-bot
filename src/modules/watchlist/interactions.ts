@@ -1,4 +1,5 @@
 import { escapeMarkdown, MessageFlags, type ButtonInteraction, type StringSelectMenuInteraction } from "discord.js";
+import { embedMessage } from "../../helpers/create-embed.js";
 import { renderTitleReply } from "../entertainment/embeds/title-embed.js";
 import type { EntertainmentServices, MediaType } from "../entertainment/services/title-search.js";
 import { isWatchlist, watchlistNames, watchlistUnavailable, type WatchlistServices } from "./watchlist.js";
@@ -22,7 +23,7 @@ export async function handleWatchlistInteraction(
   { watchlistStore, getTitleSummary, getTitleDetails, findLetterboxdUrl }: WatchlistServices & Pick<EntertainmentServices, "findLetterboxdUrl">,
 ): Promise<void> {
   if (!watchlistStore) {
-    await interaction.reply(watchlistUnavailable);
+    await interaction.reply(embedMessage("⚠️ Watchlists unavailable", watchlistUnavailable));
     return;
   }
 
@@ -30,12 +31,12 @@ export async function handleWatchlistInteraction(
   if (action === "open" && interaction.isButton()) {
     const title = titleReference(listOrType, pageOrType);
     if (!title) {
-      await interaction.reply("This title is unavailable.");
+      await interaction.reply(embedMessage("⚠️ Title unavailable", "Try opening the movie or TV show again."));
       return;
     }
     const name = interaction.message.embeds[0]?.title;
     await interaction.reply({
-      content: name ? `Choose a list for **${name}**.` : "Choose a list for this title.",
+      ...embedMessage("📌 Save to a list", name ? `Choose a list for **${name}**.` : "Choose a list for this title."),
       components: [createWatchlistMenu(title.mediaType, title.id)],
       allowedMentions: { parse: [] },
     });
@@ -44,7 +45,7 @@ export async function handleWatchlistInteraction(
 
   if (interaction.message.interactionMetadata?.user.id !== interaction.user.id) {
     await interaction.reply({
-      content: "Only the person who opened this menu can use its controls.",
+      ...embedMessage("🔒 List controls", "Only the person who opened this menu can use its controls."),
       flags: MessageFlags.Ephemeral,
     });
     return;
@@ -53,14 +54,14 @@ export async function handleWatchlistInteraction(
   if (action === "view" && interaction.isStringSelectMenu()) {
     const reference = selectedTitle(interaction);
     if (!reference) {
-      await interaction.reply("This title is unavailable.");
+      await interaction.reply(embedMessage("⚠️ Title unavailable", "Choose another title from the list."));
       return;
     }
 
     await interaction.deferReply();
     const title = await getTitleDetails(reference.mediaType, reference.id);
     if (!title) {
-      await interaction.editReply("This title is no longer available on TMDB.");
+      await interaction.editReply(embedMessage("⚠️ Title unavailable", "TMDB no longer lists this title."));
       return;
     }
     await interaction.editReply(await renderTitleReply(interaction, reference.mediaType, title, findLetterboxdUrl, true));
@@ -68,7 +69,7 @@ export async function handleWatchlistInteraction(
   }
 
   if (!isWatchlist(listOrType)) {
-    await interaction.reply("This list is unavailable.");
+    await interaction.reply(embedMessage("⚠️ List unavailable", "Open a watchlist again to refresh its controls."));
     return;
   }
   const list = listOrType;
@@ -78,7 +79,7 @@ export async function handleWatchlistInteraction(
     const page = Number(pageOrType);
     const userId = id ?? viewerId;
     if (!Number.isSafeInteger(page) || page < 0 || !/^\d{1,20}$/.test(userId)) {
-      await interaction.reply("This page is unavailable.");
+      await interaction.reply(embedMessage("⚠️ Page unavailable", "Open the watchlist again to refresh its pages."));
       return;
     }
     await interaction.deferUpdate();
@@ -90,19 +91,14 @@ export async function handleWatchlistInteraction(
     const reference = selectedTitle(interaction);
     const page = Number(pageOrType);
     if (id !== viewerId || !reference || !Number.isSafeInteger(page) || page < 0) {
-      await interaction.reply({ content: "You can only remove titles from your own lists.", flags: MessageFlags.Ephemeral });
+      await interaction.reply({ ...embedMessage("🔒 Remove title", "You can only remove titles from your own lists."), flags: MessageFlags.Ephemeral });
       return;
     }
 
     await interaction.deferUpdate();
     const removed = await watchlistStore.remove(viewerId, list, reference.mediaType, reference.id);
-    const view = await renderWatchlist(watchlistStore, viewerId, list, page, viewerId);
-    await interaction.editReply({
-      ...view,
-      content: removed
-        ? `Removed the title from **${watchlistNames[list]}**.`
-        : `This title is no longer in **${watchlistNames[list]}**.`,
-    });
+    const notice = removed ? "✅ Title removed" : "ℹ️ Title already removed";
+    await interaction.editReply(await renderWatchlist(watchlistStore, viewerId, list, page, viewerId, notice));
     return;
   }
 
@@ -113,7 +109,7 @@ export async function handleWatchlistInteraction(
     reference = selectedTitle(interaction);
   }
   if (!reference) {
-    await interaction.reply("This title is unavailable.");
+    await interaction.reply(embedMessage("⚠️ Title unavailable", "Try searching for the movie or TV show again."));
     return;
   }
 
@@ -121,7 +117,8 @@ export async function handleWatchlistInteraction(
   const title = await getTitleSummary(reference.mediaType, reference.id);
   await watchlistStore.save(viewerId, list, title);
   await interaction.editReply({
-    content: `Saved **${escapeMarkdown(titleLabel(title)).slice(0, 200)}** to <@${viewerId}>'s **${watchlistNames[list]}**.`,
+    ...embedMessage("✅ Title saved", `Saved **${escapeMarkdown(titleLabel(title)).slice(0, 200)}** to <@${viewerId}>'s **${watchlistNames[list]}**.`),
+    content: null,
     components: [],
     allowedMentions: { parse: [] },
   });

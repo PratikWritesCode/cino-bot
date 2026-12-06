@@ -17,7 +17,7 @@ function createTitleEmbed(
     .setURL(result.detailsUrl)
     .setDescription(result.overview.trim().slice(0, 2000) || "No overview available.")
     .addFields({
-      name: "TMDB rating",
+      name: "⭐ TMDB rating",
       value: result.rating === null ? "Unrated" : `${result.rating.toFixed(1)} / 10`,
       inline: true,
     });
@@ -74,7 +74,7 @@ export function createTitleReply(
 ): InteractionEditReplyOptions {
   const buttons: ButtonBuilder[] = [];
   if (result.details?.trailerUrl) {
-    buttons.push(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("Watch Trailer").setURL(result.details.trailerUrl));
+    buttons.push(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("Watch Trailer").setEmoji("▶️").setURL(result.details.trailerUrl));
   }
   if (watchlistEnabled) {
     buttons.push(createWatchlistButton(mediaType, result.id));

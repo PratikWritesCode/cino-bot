@@ -1,6 +1,6 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, SlashCommandBuilder, type ButtonInteraction } from "discord.js";
 import type { Command } from "../../discord/command.js";
-import { createEmbed } from "../../helpers/create-embed.js";
+import { createEmbed, embedMessage } from "../../helpers/create-embed.js";
 import type { StreamingConfig } from "./config.js";
 import type { StreamPeriod, StreamStore } from "./stream-store.js";
 
@@ -30,7 +30,7 @@ async function renderLeaderboard({ dayKey, store }: StreamingServices, period: S
       `All time ${formatTotals(member.allTime)} | Week ${formatTotals(member.weekly)} | Month ${formatTotals(member.monthly)}`,
     ].join("\n"),
   );
-  const embed = createEmbed(`Streaming Points Leaderboard · ${periodLabels[period]}`)
+  const embed = createEmbed(`🏆 Streaming Points Leaderboard · ${periodLabels[period]}`)
     .setDescription(rows.join("\n\n") || "No streaming points earned in this period.");
   const components = [];
   if (pageCount > 1) {
@@ -58,12 +58,12 @@ export async function handleStreamLeaderboardPage(interaction: ButtonInteraction
   const page = Number(pageId);
   if (!services || services.guildId !== interaction.guildId
     || !Number.isSafeInteger(page)) {
-    await interaction.reply({ content: "This leaderboard page is unavailable.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ ...embedMessage("⚠️ Leaderboard page unavailable", "Run `/stream leaderboard` to open the chart again."), flags: MessageFlags.Ephemeral });
     return;
   }
   if (interaction.message.interactionMetadata?.user.id !== interaction.user.id) {
     await interaction.reply({
-      content: "Only the person who opened this leaderboard can turn its pages. Run `/stream leaderboard` to browse.",
+      ...embedMessage("🔒 Leaderboard controls", "Only the person who opened this leaderboard can turn its pages. Run `/stream leaderboard` to browse."),
       flags: MessageFlags.Ephemeral,
     });
     return;
@@ -99,13 +99,13 @@ export const streamCommand: Command<StreamingServices> = {
     const targetId = interaction.options.getUser("user")?.id ?? interaction.user.id;
     const ownProfile = targetId === interaction.user.id;
     const { allTime, weekly, monthly, currentStreak, bestStreak } = await store.profile(targetId, today);
-    const embed = createEmbed(ownProfile ? `${interaction.user.username}'s Streaming Profile` : "Streaming Profile")
+    const embed = createEmbed(ownProfile ? `🎥 ${interaction.user.username}'s Streaming Profile` : "🎥 Streaming Profile")
       .addFields(
         { name: periodLabels.allTime, value: formatTotals(allTime), inline: true },
         { name: periodLabels.weekly, value: formatTotals(weekly), inline: true },
         { name: periodLabels.monthly, value: formatTotals(monthly), inline: true },
-        { name: "Current streak", value: `\`${formatDays(currentStreak)}\``, inline: true },
-        { name: "Best streak", value: `\`${formatDays(bestStreak)}\``, inline: true },
+        { name: "🔥 Current streak", value: `\`${formatDays(currentStreak)}\``, inline: true },
+        { name: "🏅 Best streak", value: `\`${formatDays(bestStreak)}\``, inline: true },
       )
       .setFooter({ text: `Weeks start on Monday (${timezone}).` });
     if (!ownProfile) embed.setDescription(`<@${targetId}>`);

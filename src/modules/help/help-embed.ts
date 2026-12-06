@@ -15,7 +15,7 @@ export interface HelpSection {
 }
 
 export function createHelpCategoriesEmbed(sections: readonly HelpSection[]) {
-  return createEmbed("Command guide")
+  return createEmbed("📘 Command guide")
     .setDescription("Choose a category to see its commands and examples.")
     .addFields(sections.map(({ title, description, emoji }) => ({ name: `${emoji} ${title}`, value: description })));
 }
@@ -37,7 +37,7 @@ export function createHelpEmbed(section: HelpSection, command?: CommandInfo) {
     return [{ name: `/${data.name}`, value }];
   });
   const description = command ? [section.instructions] : [section.description, section.instructions];
-  const embed = createEmbed(command ? `Help for /${command.data.name}` : `${section.emoji} ${section.title}`).addFields(fields);
+  const embed = createEmbed(command ? `📘 Help for /${command.data.name}` : `${section.emoji} ${section.title}`).addFields(fields);
 
   if (section.tmdbCredits) {
     description.push(`Watch listings show availability in the ${defaultWatchRegion.name}.`);

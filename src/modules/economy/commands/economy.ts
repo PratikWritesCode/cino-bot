@@ -1,6 +1,6 @@
 import { escapeMarkdown, formatEmoji, InteractionContextType, SlashCommandBuilder, time, TimestampStyles } from "discord.js";
 import type { Command } from "../../../discord/command.js";
-import { createEmbed } from "../../../helpers/create-embed.js";
+import { createEmbed, embedMessage } from "../../../helpers/create-embed.js";
 import { findOrRefreshCustomEmoji, type GuildEmojiContext } from "../../../helpers/find-custom-emoji.js";
 import { findStudioJob, maxWorkLevel, studioJobs, workLevel, xpForLevel, xpPerLevel, type StudioJob } from "../models/studio-job.js";
 import { rewards, type EconomyServices } from "../models/wallet.js";
@@ -72,7 +72,8 @@ export const economyCommand: Command<EconomyServices> = {
         const rows = await Promise.all(leaders.map(async ({ userId, score }, index) => {
           const user = await interaction.client.users.fetch(userId).catch(() => undefined);
           const name = user ? escapeMarkdown(user.username) : `User ${userId}`;
-          return `${index + 1}. ${name} · ${index < 3 ? `**${score}**` : score}`;
+          const rank = ["🥇", "🥈", "🥉"][index] ?? `**${index + 1}.**`;
+          return `${rank} ${name} · ${index < 3 ? `**${score}**` : score}`;
         }));
         const topThree = rows.slice(0, 3).join("\n");
         const remaining = rows.slice(3).join("\n");
@@ -99,13 +100,13 @@ export const economyCommand: Command<EconomyServices> = {
     if (action === "job") {
       const job = findStudioJob(interaction.options.getString("role", true));
       if (!job) {
-        await interaction.editReply("That studio job is unavailable. Run `/economy jobs` to see the current jobs.");
+        await interaction.editReply(embedMessage("🎬 Job unavailable", "Run `/economy jobs` to see the current jobs."));
         return;
       }
       const selected = await wallets.selectJob(userId, job);
       await interaction.editReply(selected
-        ? `You're now working as **${job.name}** for up to **${formatCoins(job.pay, coinEmoji)}** per shift.`
-        : `**${job.name}** unlocks at level **${job.level}**. Work shifts to earn XP.`);
+        ? embedMessage("🎬 Studio job updated", `You’re now working as **${job.name}** for up to **${formatCoins(job.pay, coinEmoji)}** per shift.`)
+        : embedMessage("🔒 Studio job locked", `**${job.name}** unlocks at level **${job.level}**. Work shifts to earn XP.`));
       return;
     }
 
@@ -118,7 +119,7 @@ export const economyCommand: Command<EconomyServices> = {
       if (action === "balance") {
         const owner = ownProfile ? "Your" : `${member}'s`;
         await interaction.editReply({
-          content: `${owner} wallet holds **${formatCoins(balance, coinEmoji)}**.`,
+          ...embedMessage("💰 Wallet balance", `${owner} wallet holds **${formatCoins(balance, coinEmoji)}**.`),
           allowedMentions: { parse: [] },
         });
       } else if (action === "profile") {
@@ -127,16 +128,16 @@ export const economyCommand: Command<EconomyServices> = {
         const filled = Math.floor(xp * barSize / xpPerLevel);
         const progress = "▰".repeat(filled) + "▱".repeat(barSize - filled);
         const nextJob = studioJobs.find((role) => role.level > level);
-        const embed = createEmbed(ownProfile ? `${interaction.user.username}'s Studio Profile` : "Studio Profile")
+        const embed = createEmbed(ownProfile ? `🎬 ${interaction.user.username}'s Studio Profile` : "🎬 Studio Profile")
           .setDescription(ownProfile ? `**${job.name}**` : `${member} · **${job.name}**`)
           .addFields(
-            { name: "Balance", value: formatCoins(balance, coinEmoji), inline: true },
-            { name: "Inventory value", value: formatCoins(inventoryValue, coinEmoji), inline: true },
-            { name: "Net Worth", value: formatCoins(balance + inventoryValue, coinEmoji), inline: true },
+            { name: "💰 Balance", value: formatCoins(balance, coinEmoji), inline: true },
+            { name: "🎒 Inventory value", value: formatCoins(inventoryValue, coinEmoji), inline: true },
+            { name: "💎 Net Worth", value: formatCoins(balance + inventoryValue, coinEmoji), inline: true },
             { name: "⏱️ Full shift pay", value: formatCoins(job.pay, coinEmoji), inline: true },
             { name: `📈 Level ${level}`, value: level === maxWorkLevel ? "Maximum level reached" : `${progress}  ${xp}/${xpPerLevel} XP` },
           );
-        if (trophies.length) embed.addFields({ name: "Collection trophies", value: trophies.map((trophy) => `🏆 ${trophy}`).join("\n") });
+        if (trophies.length) embed.addFields({ name: "🏆 Collection trophies", value: trophies.join("\n") });
         if (nextJob) {
           embed.setFooter({ text: `Next unlock · ${nextJob.name} at level ${nextJob.level}` });
         }
@@ -145,7 +146,7 @@ export const economyCommand: Command<EconomyServices> = {
         const available = studioJobs.filter((role) => role.id !== job.id && role.level <= level);
         const locked = studioJobs.filter((role) => role.level > level);
         const memberLevel = ownProfile ? "Your level" : `${member} · Level`;
-        const embed = createEmbed("Studio Jobs")
+        const embed = createEmbed("🎬 Studio Jobs")
           .setDescription(`${memberLevel} \`${level}\` · Full pay per shift`)
           .addFields({ name: "🎬 Current job", value: formatJob(job, coinEmoji) });
         if (available.length) {
@@ -171,14 +172,16 @@ export const economyCommand: Command<EconomyServices> = {
       const label = result.job ? `${result.job.name} shift` : "daily box office payout";
       if (!result.amount) {
         const cooldownLabel = action === "shift" ? "studio shift" : label;
-        await interaction.editReply(`Your next ${cooldownLabel} is available ${ready}.`);
+        await interaction.editReply(embedMessage("⏳ Reward on cooldown", `Your next ${cooldownLabel} is available ${ready}.`));
         return;
       }
       if (action === "daily") {
-        await interaction.editReply({
-          content: `Your ${label} earned **${formatCoins(result.amount, coinEmoji)}**. Balance **${formatCoins(result.balance, coinEmoji)}**. Next available ${ready}.`,
-          components: [],
-        });
+        const embed = createEmbed("🎟️ Daily box office payout").setColor(0x42bc89).addFields(
+          { name: "🪙 Earned", value: formatCoins(result.amount, coinEmoji), inline: true },
+          { name: "💰 Balance", value: formatCoins(result.balance, coinEmoji), inline: true },
+          { name: "⏳ Next claim", value: ready, inline: true },
+        );
+        await interaction.editReply({ embeds: [embed], components: [] });
         return;
       }
 
@@ -196,9 +199,9 @@ export const economyCommand: Command<EconomyServices> = {
         ? "Maximum level reached"
         : `${result.workXp - xpForLevel(level)}/${xpPerLevel} XP toward level ${level + 1}`;
       const embed = game.embed.addFields(
-        { name: "Shift pay", value: formatCoins(payout.amount, coinEmoji), inline: true },
-        { name: "Balance", value: formatCoins(payout.balance, coinEmoji), inline: true },
-        { name: `Level ${level}`, value: `${gainedXp}${progress}`, inline: true },
+        { name: "🪙 Shift pay", value: formatCoins(payout.amount, coinEmoji), inline: true },
+        { name: "💰 Balance", value: formatCoins(payout.balance, coinEmoji), inline: true },
+        { name: `📈 Level ${level}`, value: `${gainedXp}${progress}`, inline: true },
       );
       const unlocked = studioJobs.find((job) => job.level === level && result.workXp - result.xpEarned < xpForLevel(level));
       if (unlocked) {
@@ -210,6 +213,6 @@ export const economyCommand: Command<EconomyServices> = {
       return;
     }
 
-    await interaction.editReply("That economy command is currently unavailable.");
+    await interaction.editReply(embedMessage("⚠️ Economy command unavailable", "Use `/help command:economy` to see the available commands."));
   },
 };

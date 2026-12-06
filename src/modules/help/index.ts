@@ -1,6 +1,7 @@
 import { MessageFlags, SlashCommandBuilder, type BaseInteraction, type ButtonInteraction, type StringSelectMenuInteraction } from "discord.js";
 import type { Command, CommandInfo } from "../../discord/command.js";
 import type { CommandServices } from "../../discord/command-registry.js";
+import { embedMessage } from "../../helpers/create-embed.js";
 import { createHelpCategoryMenu, helpButtonId, helpCategoriesId, helpMenuId, helpOverview, helpPageIdPrefix } from "./help-button.js";
 import { createHelpCategoriesEmbed, createHelpEmbed, type HelpSection } from "./help-embed.js";
 
@@ -30,7 +31,7 @@ export function createHelpCommand(getSections: (services: HelpServices, interact
         await interaction.reply(renderHelp(sections, section, command));
         return;
       }
-      await interaction.reply({ content: "I couldn't find that command here. Run `/help` to see available commands.", flags: MessageFlags.Ephemeral });
+      await interaction.reply({ ...embedMessage("🔎 Command not found", "Run `/help` to see the available commands."), flags: MessageFlags.Ephemeral });
     },
   };
 }
@@ -59,7 +60,7 @@ export async function handleHelpInteraction(
   }
   if (interaction.message.interactionMetadata?.user.id !== interaction.user.id) {
     await interaction.reply({
-      content: "Only the person who opened this guide can use its menu. Run `/help` to open your own.",
+      ...embedMessage("🔒 Guide controls", "Only the person who opened this guide can use its menu. Run `/help` to open your own."),
       flags: MessageFlags.Ephemeral,
     });
     return;
@@ -69,7 +70,7 @@ export async function handleHelpInteraction(
     const selected = interaction.values[0];
     const section = sections.find(({ id }) => id === selected);
     if (!section && selected !== helpOverview) {
-      await interaction.reply({ content: "This category is unavailable.", flags: MessageFlags.Ephemeral });
+      await interaction.reply({ ...embedMessage("⚠️ Category unavailable", "Run `/help` to see the available categories."), flags: MessageFlags.Ephemeral });
       return;
     }
     await interaction.update(renderHelp(sections, section));
