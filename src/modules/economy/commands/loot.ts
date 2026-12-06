@@ -1,7 +1,7 @@
 import { InteractionContextType, SlashCommandBuilder, time, TimestampStyles, type ChatInputCommandInteraction } from "discord.js";
 import type { Command } from "../../../discord/command.js";
 import { createEmbed, embedMessage } from "../../../helpers/create-embed.js";
-import { getCollectionProgress, getInventoryValue, type InventoryAction, type InventoryError, type InventoryStore } from "../models/inventory.js";
+import { getCollectionProgress, getInventoryValue, searchCooldownSeconds, type InventoryAction, type InventoryError, type InventoryStore } from "../models/inventory.js";
 import { casePools, gearCatalog, isCaseId, isGearId, isLootId, lootCatalog, searchPools } from "../models/loot-catalog.js";
 import type { EconomyServices } from "../models/wallet.js";
 
@@ -64,7 +64,7 @@ async function findLoot(
 }
 
 const scavengeCommand: Command<EconomyServices> = {
-  data: lootCommand("scavenge", "Search the Backlot for props, coins, and rare finds every 45 seconds."),
+  data: lootCommand("scavenge", `Search the Backlot for props, coins, and rare finds every ${searchCooldownSeconds} seconds.`),
   example: "/scavenge",
   async execute(interaction, { wallets }) {
     await interaction.deferReply();
@@ -73,11 +73,11 @@ const scavengeCommand: Command<EconomyServices> = {
 };
 
 const diveCommand: Command<EconomyServices> = {
-  data: lootCommand("dive", "Search the Flooded Set for treasure every 60 seconds.")
+  data: lootCommand("dive", `Search the Flooded Set for treasure every ${searchCooldownSeconds} seconds.`)
     .addBooleanOption((option) => option.setName("deep").setDescription("Use a Dive Lantern to search the deeper set.")),
   example: "/dive",
   help: {
-    instructions: ["Search the Flooded Set every 60 seconds. Use a Dive Lantern to unlock exclusive Deep Dive finds."],
+    instructions: [`Search the Flooded Set every ${searchCooldownSeconds} seconds. Use a Dive Lantern to unlock exclusive Deep Dive finds.`],
     examples: ["/dive deep:true"],
   },
   async execute(interaction, { wallets }) {

@@ -38,8 +38,8 @@ Cino Bot is a TypeScript Discord bot for movie and TV lookups, trailers, regiona
 | `/economy job` | Choose an unlocked job. |
 | `/economy balance` | Show your balance in the channel. Use `user` to view another member. |
 | `/economy leaderboard [category]` | See the global top ten by Wallet, Levels, or Net Worth. Defaults to Wallet. |
-| `/scavenge` | Search the Backlot for coins, props, and sealed cases every 45 seconds. |
-| `/dive` | Search the Flooded Set every 60 seconds. Set `deep:true` to use a Dive Lantern. |
+| `/scavenge` | Search the Backlot for coins, props, and sealed cases every 30 seconds. |
+| `/dive` | Search the Flooded Set every 30 seconds. Set `deep:true` to use a Dive Lantern. |
 | `/open` | Open a sealed case for a find from its location. Use `case` to choose when you own both types. |
 | `/inventory` | See your gear, loot quantities, and item values. |
 | `/items` | Browse every loot item and its selling price, plus gear purchase prices. |
@@ -83,8 +83,8 @@ Keep `ECONOMY_GUILD_ID` set to the former economy server for the first global re
 
 | Gear | Price | Effect |
 | --- | ---: | --- |
-| Prop Magnet | 2,000 Cine Coins | A 20% chance for an extra prop when a Backlot search finds an item. |
-| Dive Lantern | 4,000 Cine Coins | Unlocks Deep Dive's exclusive finds. |
+| Prop Magnet | 500 Cine Coins | A 20% chance for an extra prop when a Backlot search finds an item. |
+| Dive Lantern | 500 Cine Coins | Unlocks Deep Dive's exclusive finds. |
 
 Net worth is your wallet balance plus the purchase value of your owned gear and the sell value of your loot. Buying gear and selling loot move value between inventory and the wallet. Existing global wallets gain inventory as players find or buy items.
 

@@ -49,20 +49,25 @@ test("gear adds loot and unlocks a different pool while both dive modes share a 
   const now = new Date();
   const deep = { kind: "dive", deep: true } as const;
   assert.deepEqual(applyInventoryAction(emptyInventory, 0, deep, now).result, { status: "gearRequired" });
+  // Gear acquired before the price change keeps its original purchase value.
   const equipped: Inventory = { ...emptyInventory, gear: { "prop-magnet": 2_000, "dive-lantern": 4_000 } };
+  assert.equal(getInventoryValue(equipped), 6_000);
 
   const backlot = change(equipped, 0, scavenge, now, 400, 0, 0, 1, 0);
   assert.equal(backlot.inventory.loot["ticket-stub"], 2);
   assert.deepEqual(backlot.inventory.discoveries, ["ticket-stub"]);
-  assert.deepEqual(applyInventoryAction(backlot.inventory, 0, scavenge, now).result, {
-    status: "cooldown", nextAt: new Date(now.getTime() + 45_000),
+  const readyAt = new Date(now.getTime() + 30_000);
+  const justBefore = new Date(readyAt.getTime() - 1);
+  assert.deepEqual(applyInventoryAction(backlot.inventory, 0, scavenge, justBefore).result, {
+    status: "cooldown", nextAt: readyAt,
   });
+  change(backlot.inventory, 0, scavenge, readyAt, 0);
   const deepDive = change(backlot.inventory, 0, deep, now, 995);
   assert.equal(deepDive.inventory.loot["black-pearl-camera"], 1);
-  assert.deepEqual(applyInventoryAction(deepDive.inventory, 0, dive, now).result, {
-    status: "cooldown", nextAt: new Date(now.getTime() + 60_000),
+  assert.deepEqual(applyInventoryAction(deepDive.inventory, 0, dive, justBefore).result, {
+    status: "cooldown", nextAt: readyAt,
   });
-  change(deepDive.inventory, 0, dive, new Date(now.getTime() + 60_000), 0);
+  change(deepDive.inventory, 0, dive, readyAt, 0);
 });
 
 test("buying gear and selling duplicates preserve net worth and selling keeps discoveries", () => {
@@ -76,8 +81,13 @@ test("buying gear and selling duplicates preserve net worth and selling keeps di
   const initialBalance = 5_000;
   const initialWorth = initialBalance + getInventoryValue(start);
   const purchase = { kind: "buy", gearId: "prop-magnet" } as const;
-  assert.equal(applyInventoryAction(start, 1_999, purchase, now).result.status, "notEnoughCoins");
+  assert.equal(applyInventoryAction(start, 499, purchase, now).result.status, "notEnoughCoins");
   const bought = change(start, initialBalance, purchase, now);
+  assert.equal(bought.balanceChange, -500);
+  assert.equal(bought.inventory.gear["prop-magnet"], 500);
+  const lantern = change(start, 500, { kind: "buy", gearId: "dive-lantern" }, now);
+  assert.equal(lantern.balanceChange, -500);
+  assert.equal(lantern.inventory.gear["dive-lantern"], 500);
   const remaining = initialBalance + bought.balanceChange;
   assert.equal(remaining + getInventoryValue(bought.inventory), initialWorth);
   assert.equal(applyInventoryAction(bought.inventory, remaining, purchase, now).result.status, "alreadyOwned");
@@ -139,7 +149,7 @@ test("an inventory revision conflict cannot double-consume a case or lose a conc
     store.apply("user", "purchase-2", now, { kind: "buy", gearId: "prop-magnet" }),
   ]);
   assert.deepEqual(bought.map(({ status }) => status).sort(), ["alreadyOwned", "bought"]);
-  assert.equal(wallet.balance, 4_000);
+  assert.equal(wallet.balance, 5_500);
   assert.equal(updateCount, 2);
 });
 
@@ -171,7 +181,7 @@ test("simultaneous first searches can share a new wallet without losing either c
   ]);
   assert.deepEqual(results.map(({ status }) => status), ["found", "found"]);
   assert.deepEqual(wallet?.inventory?.nextSearch, {
-    scavenge: new Date(now.getTime() + 45_000),
-    dive: new Date(now.getTime() + 60_000),
+    scavenge: new Date(now.getTime() + 30_000),
+    dive: new Date(now.getTime() + 30_000),
   });
 });

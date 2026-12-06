@@ -9,6 +9,7 @@ export interface Inventory {
 }
 
 export const emptyInventory: Inventory = { loot: {}, gear: {}, discoveries: [], nextSearch: {} };
+export const searchCooldownSeconds = 30;
 
 export type InventoryAction =
   | { kind: "scavenge" }
@@ -93,7 +94,7 @@ function search(inventory: Inventory, action: Extract<InventoryAction, { kind: "
     ...inventory,
     nextSearch: {
       ...inventory.nextSearch,
-      [action.kind]: new Date(requestedAt.getTime() + pool.cooldownSeconds * 1_000),
+      [action.kind]: new Date(requestedAt.getTime() + searchCooldownSeconds * 1_000),
     },
   }, items, coins, chance >= 995);
 }

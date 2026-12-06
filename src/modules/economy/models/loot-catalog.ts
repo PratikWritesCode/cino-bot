@@ -25,13 +25,13 @@ export const gearCatalog = {
   "prop-magnet": {
     name: "Prop Magnet",
     emoji: "🧲",
-    price: 2_000,
+    price: 500,
     description: "Adds a 20% chance for an extra prop when you find an item in the Backlot.",
   },
   "dive-lantern": {
     name: "Dive Lantern",
     emoji: "🏮",
-    price: 4_000,
+    price: 500,
     description: "Unlocks Deep Dive and its exclusive loot.",
   },
 } as const;
@@ -48,7 +48,6 @@ interface LootPool {
 export const searchPools = {
   scavenge: {
     name: "Backlot",
-    cooldownSeconds: 45,
     common: ["ticket-stub", "prop-bolt"],
     uncommon: ["stunt-mask", "backlot-case"],
     rare: "signed-clapperboard",
@@ -56,7 +55,6 @@ export const searchPools = {
   },
   dive: {
     name: "Flooded Set",
-    cooldownSeconds: 60,
     common: ["waterlogged-script", "brass-key"],
     uncommon: ["sunken-film-reel", "dive-case"],
     rare: "pearl-lens",
@@ -64,13 +62,12 @@ export const searchPools = {
   },
   deep: {
     name: "Deep Dive",
-    cooldownSeconds: 60,
     common: ["waterlogged-script", "glow-frame"],
     uncommon: ["abyssal-marquee", "dive-case"],
     rare: "midnight-projector",
     jackpot: "black-pearl-camera",
   },
-} as const satisfies Record<string, LootPool & { name: string; cooldownSeconds: number }>;
+} as const satisfies Record<string, LootPool & { name: string }>;
 
 export const casePools = {
   "backlot-case": {
