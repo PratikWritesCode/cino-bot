@@ -10,6 +10,7 @@
     "dev": "node --import tsx --watch src/index.ts --test-bot",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/inventory.test.ts",
     "start": "node --env-file-if-exists=.env dist/index.js",
     "register:global": "node --import tsx src/scripts/register-commands.ts --test-bot",
     "register:economy": "node --import tsx src/scripts/register-economy.ts --test-bot",

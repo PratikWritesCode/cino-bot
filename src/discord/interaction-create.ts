@@ -1,5 +1,6 @@
 import type { Interaction } from "discord.js";
 import { handleShiftGameButton, shiftGamePrefix } from "../modules/economy/commands/shift-game.js";
+import { handleShopPurchase, shopPurchasePrefix } from "../modules/economy/commands/shop.js";
 import { economyCommands } from "../modules/economy/index.js";
 import { autocompleteRecommendationGenre, handleRecommendationInteraction, recommendationPrefix } from "../modules/entertainment/commands/recommend.js";
 import { handleTrendingPage, handleTrendingPicker, trendingPrefix } from "../modules/entertainment/commands/trending.js";
@@ -39,6 +40,8 @@ export async function handleInteraction(
         await handleStreamLeaderboardPage(interaction, services.streaming);
       } else if (interaction.isButton() && interaction.customId.startsWith(shiftGamePrefix)) {
         await handleShiftGameButton(interaction);
+      } else if (interaction.isButton() && interaction.customId.startsWith(shopPurchasePrefix)) {
+        await handleShopPurchase(interaction, services.economy);
       } else if (interaction.isButton() || interaction.customId === helpMenuId) {
         await handleHelpInteraction(interaction, await getHelpSections(services, interaction));
       }

@@ -34,7 +34,7 @@ export const economyCommand: Command<EconomyServices> = {
     .addSubcommand((option) => option.setName("daily")
       .setDescription(`Collect ${rewards.daily.amount.toLocaleString("en-US")} ${economyCurrencyName} every 24 hours.`))
     .addSubcommand((option) => option.setName("shift").setDescription("Play a movie-themed studio challenge for coins and XP once an hour."))
-    .addSubcommand((option) => option.setName("profile").setDescription("See a studio job, level, XP, and balance.")
+    .addSubcommand((option) => option.setName("profile").setDescription("See studio progression, net worth, and collection trophies.")
       .addUserOption((user) => user.setName("user").setDescription("Whose profile to view. Defaults to you.")))
     .addSubcommand((option) => option.setName("jobs").setDescription("See studio jobs, level requirements, and pay.")
       .addUserOption((user) => user.setName("user").setDescription("Whose job unlocks to view. Defaults to you.")))
@@ -44,25 +44,30 @@ export const economyCommand: Command<EconomyServices> = {
         .addChoices(studioJobs.map(({ id, name, level }) => ({ name: `${name} (Level ${level})`, value: id })))))
     .addSubcommand((option) => option.setName("balance").setDescription(`See a member's ${economyCurrencyName} balance.`)
       .addUserOption((user) => user.setName("user").setDescription("Whose balance to view. Defaults to you.")))
-    .addSubcommand((option) => option.setName("leaderboard").setDescription("See the global top ten wallets or studio levels.")
+    .addSubcommand((option) => option.setName("leaderboard").setDescription("See the global top ten by wallet balance, net worth, or studio level.")
       .addStringOption((category) => category.setName("category").setDescription("Which leaderboard to view. Defaults to Wallet.")
-        .addChoices({ name: "Wallet", value: "wallet" }, { name: "Levels", value: "levels" }))),
+        .addChoices({ name: "Wallet", value: "wallet" }, { name: "Levels", value: "levels" }, { name: "Net Worth", value: "worth" }))),
   example: "/economy daily",
 
   async execute(interaction, { wallets }) {
     const action = interaction.options.getSubcommand();
     await interaction.deferReply();
     if (action === "leaderboard") {
-      const levels = interaction.options.getString("category") === "levels";
+      const category = interaction.options.getString("category");
+      const levels = category === "levels";
+      const worth = category === "worth";
       const coinEmoji = levels ? "" : await getEconomyCurrencyEmoji(interaction, 5_000);
       const leaders = levels
         ? (await wallets.topTenByXp()).map(({ userId, workXp }) => ({
           userId, score: `Level ${workLevel(workXp)} · ${workXp.toLocaleString("en-US")} XP`,
         }))
-        : (await wallets.topTen()).map(({ userId, balance }) => ({
+        : worth ? (await wallets.inventory.topTenByNetWorth()).map(({ userId, netWorth }) => ({
+          userId, score: netWorth.toLocaleString("en-US"),
+        })) : (await wallets.topTen()).map(({ userId, balance }) => ({
           userId, score: balance.toLocaleString("en-US"),
         }));
-      const embed = createEmbed(levels ? "🏆 Global Studio Levels Leaderboard" : "🏆 Global Wallet Leaderboard");
+      const title = levels ? "Studio Levels" : worth ? "Net Worth" : "Wallet";
+      const embed = createEmbed(`🏆 Global ${title} Leaderboard`);
       if (leaders.length) {
         const rows = await Promise.all(leaders.map(async ({ userId, score }, index) => {
           const user = await interaction.client.users.fetch(userId).catch(() => undefined);
@@ -72,12 +77,14 @@ export const economyCommand: Command<EconomyServices> = {
         const topThree = rows.slice(0, 3).join("\n");
         const remaining = rows.slice(3).join("\n");
         const rowsText = remaining ? `${topThree}\n\n${remaining}` : topThree;
-        const caption = levels ? "Ranked by total shift XP" : `${coinEmoji} Balances in ${economyCurrencyName}`;
+        const caption = levels ? "Ranked by total shift XP"
+          : worth ? `${coinEmoji} Wallet balance plus inventory value` : `${coinEmoji} Balances in ${economyCurrencyName}`;
         embed.setDescription(`${rowsText}\n\n${caption}`);
       } else {
         embed.setDescription(levels
           ? "No studio XP yet. Earn XP with `/economy shift`."
-          : `The box office is empty. Earn your first ${coinEmoji} ${economyCurrencyName} with \`/economy daily\`.`);
+          : worth ? "Find loot with `/scavenge` or `/dive` to start building your net worth."
+            : `The box office is empty. Earn your first ${coinEmoji} ${economyCurrencyName} with \`/economy daily\`.`);
       }
       await interaction.editReply({
         embeds: [embed],
@@ -106,7 +113,7 @@ export const economyCommand: Command<EconomyServices> = {
       const targetId = interaction.options.getUser("user")?.id ?? userId;
       const ownProfile = targetId === userId;
       const member = `<@${targetId}>`;
-      const { balance, job, workXp } = await wallets.profile(targetId);
+      const { balance, job, workXp, inventoryValue, trophies } = await wallets.profile(targetId);
       const level = workLevel(workXp);
       if (action === "balance") {
         const owner = ownProfile ? "Your" : `${member}'s`;
@@ -124,9 +131,12 @@ export const economyCommand: Command<EconomyServices> = {
           .setDescription(ownProfile ? `**${job.name}**` : `${member} · **${job.name}**`)
           .addFields(
             { name: "Balance", value: formatCoins(balance, coinEmoji), inline: true },
+            { name: "Inventory value", value: formatCoins(inventoryValue, coinEmoji), inline: true },
+            { name: "Net Worth", value: formatCoins(balance + inventoryValue, coinEmoji), inline: true },
             { name: "⏱️ Full shift pay", value: formatCoins(job.pay, coinEmoji), inline: true },
             { name: `📈 Level ${level}`, value: level === maxWorkLevel ? "Maximum level reached" : `${progress}  ${xp}/${xpPerLevel} XP` },
           );
+        if (trophies.length) embed.addFields({ name: "Collection trophies", value: trophies.map((trophy) => `🏆 ${trophy}`).join("\n") });
         if (nextJob) {
           embed.setFooter({ text: `Next unlock · ${nextJob.name} at level ${nextJob.level}` });
         }

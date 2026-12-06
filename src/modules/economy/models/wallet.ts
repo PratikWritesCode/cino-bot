@@ -1,3 +1,4 @@
+import type { InventoryDocument, InventoryStore } from "./inventory.js";
 import type { StudioJob, StudioJobId } from "./studio-job.js";
 
 export const rewards = {
@@ -25,6 +26,7 @@ export interface WalletDocument {
   workXp?: number;
   jobId?: StudioJobId;
   claims?: Partial<Record<RewardKind, WalletClaim>>;
+  inventory?: InventoryDocument;
 }
 
 export interface RewardRequest {
@@ -55,9 +57,12 @@ export interface WalletProfile {
   balance: number;
   workXp: number;
   job: StudioJob;
+  inventoryValue: number;
+  trophies: string[];
 }
 
 export interface WalletStore {
+  inventory: InventoryStore;
   profile(userId: string): Promise<WalletProfile>;
   selectJob(userId: string, job: StudioJob): Promise<boolean>;
   claim(request: RewardRequest): Promise<RewardResult>;

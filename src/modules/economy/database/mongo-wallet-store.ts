@@ -1,6 +1,8 @@
 import { type Db, type MongoClient, MongoServerError } from "mongodb";
+import { emptyInventory, getCollectionProgress, getInventoryValue } from "../models/inventory.js";
 import { findStudioJob, maxWorkLevel, shiftXp, starterJob, studioJobs, xpForLevel } from "../models/studio-job.js";
 import { rewards, type RewardKind, type WalletBalance, type WalletDocument, type WalletStore, type WalletWorkXp } from "../models/wallet.js";
+import { createMongoInventoryStore } from "./mongo-inventory-store.js";
 
 const currentWorkXp = { $ifNull: ["$workXp", 0] };
 const remainingWorkXp = { $max: [0, { $subtract: [xpForLevel(maxWorkLevel), currentWorkXp] }] };
@@ -64,12 +66,19 @@ export async function createMongoWalletStore(client: MongoClient): Promise<Walle
   const wallets = database.collection<WalletDocument>(collectionName);
 
   return {
+    inventory: createMongoInventoryStore(wallets),
+
     async profile(userId) {
-      const wallet = await wallets.findOne({ _id: userId });
+      const wallet = await wallets.findOne({ _id: userId }, { projection: {
+        balance: 1, workXp: 1, jobId: 1, "inventory.loot": 1, "inventory.gear": 1, "inventory.discoveries": 1,
+      } });
+      const inventory = wallet?.inventory ?? emptyInventory;
       return {
         balance: wallet?.balance ?? 0,
         workXp: wallet?.workXp ?? 0,
         job: findStudioJob(wallet?.jobId) ?? starterJob,
+        inventoryValue: getInventoryValue(inventory),
+        trophies: getCollectionProgress(inventory).filter(({ completed }) => completed).map(({ trophy }) => trophy),
       };
     },
 

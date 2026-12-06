@@ -33,11 +33,18 @@ Cino Bot is a TypeScript Discord bot for movie and TV lookups, trailers, regiona
 | `/wishlist add:Arrival` | Pick a movie or TV show from up to seven results and save it. All four list commands accept `add`. |
 | `/economy daily` | Claim 1,000 Cine Coins every 24 hours. |
 | `/economy shift` | Rotate through five movie-themed games with 60 rounds and 45 seconds per round. A win earns full job pay. A wrong answer or timeout earns 60%. Shifts are hourly and earn up to 10 XP. |
-| `/economy profile` | See your balance, current job, level, and XP progress. Use `user` to view another member. |
+| `/economy profile` | See your balance, net worth, job, level, XP, and collection trophies. Use `user` to view another member. |
 | `/economy jobs` | List studio jobs and pay. Use `user` to check another member's job unlocks. |
 | `/economy job` | Choose an unlocked job. |
 | `/economy balance` | Show your balance in the channel. Use `user` to view another member. |
-| `/economy leaderboard [category]` | See the global top ten wallets by Cine Coins or studio levels by total shift XP. Defaults to Wallet. |
+| `/economy leaderboard [category]` | See the global top ten by Wallet, Levels, or Net Worth. Defaults to Wallet. |
+| `/scavenge` | Search the Backlot for coins, props, and sealed cases every 45 seconds. |
+| `/dive` | Search the Flooded Set every 60 seconds. Set `deep:true` to use a Dive Lantern. |
+| `/open` | Open a sealed case for a find from its location. Use `case` to choose when you own both types. |
+| `/inventory` | See your gear, loot quantities, and item values. |
+| `/sell item`, `/sell duplicates` | Sell a selected item or sell spare loot while keeping one of each item. |
+| `/collection` | Check your Backlot and Flooded Set discoveries and unlock profile trophies. |
+| `/shop` | Browse reusable gear. Use `buy` to choose an item and confirm its price. |
 | `/stream profile` | See all-time, weekly, and monthly streams and points, plus streaks. Use `user` to view another member. |
 | `/stream leaderboard` | Browse hosts by points, ten per page. Use `period` to rank by this week or this month. |
 
@@ -69,6 +76,17 @@ When upgrading, stop bot instances that still write to guild wallets before star
 
 Keep `ECONOMY_GUILD_ID` set to the former economy server for the first global registration. The registration script removes that server's old `/economy` command so Discord shows the global command.
 
+## Find loot and buy gear
+
+`/scavenge` and `/dive` have separate cooldowns that follow you across servers. Each search has a 90% chance to find something and a 0.5% chance to hit its location's jackpot. Deep Dive shares the ordinary dive cooldown. Cases can contain finds exclusive to opening that location's case. Collection progress records what you've discovered, including items you sell later.
+
+| Gear | Price | Effect |
+| --- | ---: | --- |
+| Prop Magnet | 2,000 Cine Coins | A 20% chance for an extra prop when a Backlot search finds an item. |
+| Dive Lantern | 4,000 Cine Coins | Unlocks Deep Dive's exclusive finds. |
+
+Net worth is your wallet balance plus the purchase value of your owned gear and the sell value of your loot. Buying gear and selling loot move value between inventory and the wallet. Existing global wallets gain inventory as players find or buy items.
+
 ## Enable movie hosting rewards
 
 Set `STREAM_CHANNEL_IDS` to the movie voice channels in `ECONOMY_GUILD_ID`. Set `STREAM_TIMEZONE` to the server's preferred timezone, such as `Asia/Kolkata`. Run the matching economy registration script and restart the bot.
@@ -85,7 +103,7 @@ Start Discord Go Live in a configured channel and keep streaming there for 60 co
 | Register global commands | `npm run register:global` | `npm run register:global:prod` |
 | Register global commands and `/stream` in the configured hosting server | `npm run register:economy` | `npm run register:economy:prod` |
 
-Test commands read bot settings exclusively from `.env.test`. Run `npm run typecheck` to check TypeScript. Rerun the matching registration script when a slash command definition changes. Global registration replaces the selected application's global command list.
+Test bot commands read settings exclusively from `.env.test`. Run `npm run typecheck` to check TypeScript and `npm test` to check loot and inventory behavior. Rerun the matching registration script when a slash command definition changes. Global registration replaces the selected application's global command list.
 
 - [`src/discord/`](src/discord/) dispatches interactions and shares command definitions with the registration scripts.
 - [`src/modules/`](src/modules/) groups commands by feature, and [`src/infrastructure/`](src/infrastructure/) holds the TMDB client and MongoDB connection.

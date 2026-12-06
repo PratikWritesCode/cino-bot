@@ -44,7 +44,7 @@ export async function getHelpSections(
     },
     ...(economy && interaction.guildId ? [{
       id: "economy", title: `${economyCurrencyName} economy`, emoji: await getEconomyCurrencyEmoji(interaction),
-      description: "Earn coins and XP, unlock studio jobs, and see the global leaderboard.",
+      description: "Earn coins, hunt for loot, buy gear, and see the global leaderboards.",
       commands: economyCommands,
       compactSubcommands: true,
     }] : []),
