@@ -47,7 +47,7 @@ Cino Bot is a TypeScript Discord bot for movie and TV lookups, trailers, regiona
 | `/collection` | Check your Backlot and Flooded Set discoveries and unlock profile trophies. |
 | `/shop` | Browse reusable gear. Use `buy` to choose an item and confirm its price. |
 | `/stream profile` | See all-time, weekly, and monthly streaming points. Use `user` to view another member. |
-| `/stream leaderboard` | Browse hosts by points, ten per page. Use `period` to rank by this week or this month. |
+| `/stream leaderboard` | Shows all-time and this-month points by default, ranked by all-time points. Use `period` to choose the ranking. |
 
 Watch listings show availability in the United States. This product uses the TMDB API but is not endorsed or certified by TMDB. Watch listings are provided by JustWatch.
 

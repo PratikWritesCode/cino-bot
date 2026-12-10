@@ -9,27 +9,30 @@ export type StreamingServices = StreamingConfig & { store: StreamStore };
 export const streamLeaderboardPrefix = "cino:stream:leaderboard:";
 const hostsPerPage = 10;
 const periodLabels = { allTime: "All time", weekly: "This week", monthly: "This month" } satisfies Record<StreamPeriod, string>;
+type LeaderboardPeriod = StreamPeriod | "default";
 
-function streamPeriod(value: string | null | undefined): StreamPeriod {
-  return value === "weekly" || value === "monthly" ? value : "allTime";
+function leaderboardPeriod(value: string | null | undefined): LeaderboardPeriod {
+  return value === "allTime" || value === "weekly" || value === "monthly" ? value : "default";
 }
 
 function formatPoints({ points }: { points: number }) {
   return `\`${points.toLocaleString("en-US")}\` pts`;
 }
 
-async function renderLeaderboard({ dayKey, store }: StreamingServices, period: StreamPeriod, requestedPage: number) {
-  const leaders = await store.leaderboard(dayKey(new Date()), period);
+async function renderLeaderboard({ dayKey, store }: StreamingServices, period: LeaderboardPeriod, requestedPage: number) {
+  const rankingPeriod = period === "default" ? "allTime" : period;
+  const shownPeriods: StreamPeriod[] = period === "default" ? ["allTime", "monthly"] : ["allTime", "weekly", "monthly"];
+  const leaders = await store.leaderboard(dayKey(new Date()), rankingPeriod);
   const pageCount = Math.max(1, Math.ceil(leaders.length / hostsPerPage));
   const page = Math.min(requestedPage, pageCount - 1);
   const offset = page * hostsPerPage;
   const rows = leaders.slice(offset, offset + hostsPerPage).map((member, index) =>
     [
       `**${offset + index + 1}.** <@${member.userId}>`,
-      `All time ${formatPoints(member.allTime)} | Week ${formatPoints(member.weekly)} | Month ${formatPoints(member.monthly)}`,
+      shownPeriods.map((shownPeriod) => `${periodLabels[shownPeriod]} ${formatPoints(member[shownPeriod])}`).join(" | "),
     ].join("\n"),
   );
-  const embed = createEmbed(`🏆 Streaming Points Leaderboard · ${periodLabels[period]}`)
+  const embed = createEmbed(`🏆 Streaming Points Leaderboard · ${periodLabels[rankingPeriod]}`)
     .setDescription(rows.join("\n\n") || "No streaming points earned in this period.");
   const components = [];
   if (pageCount > 1) {
@@ -53,7 +56,7 @@ async function renderLeaderboard({ dayKey, store }: StreamingServices, period: S
 export async function handleStreamLeaderboardPage(interaction: ButtonInteraction, services?: StreamingServices) {
   // Older buttons carried either a streak filter or only the page number.
   const [, periodValue, pageId] =
-    /^(?:(allTime|weekly|monthly|current|best):)?(\d+)$/.exec(interaction.customId.slice(streamLeaderboardPrefix.length)) ?? [];
+    /^(?:(default|allTime|weekly|monthly|current|best):)?(\d+)$/.exec(interaction.customId.slice(streamLeaderboardPrefix.length)) ?? [];
   const page = Number(pageId);
   if (!services || services.guildId !== interaction.guildId
     || !Number.isSafeInteger(page)) {
@@ -68,7 +71,7 @@ export async function handleStreamLeaderboardPage(interaction: ButtonInteraction
     return;
   }
   await interaction.deferUpdate();
-  await interaction.editReply(await renderLeaderboard(services, streamPeriod(periodValue), page));
+  await interaction.editReply(await renderLeaderboard(services, leaderboardPeriod(periodValue), page));
 }
 
 export const streamCommand: Command<StreamingServices> = {
@@ -89,7 +92,7 @@ export const streamCommand: Command<StreamingServices> = {
   async execute(interaction, services) {
     await interaction.deferReply();
     if (interaction.options.getSubcommand() === "leaderboard") {
-      const period = streamPeriod(interaction.options.getString("period"));
+      const period = leaderboardPeriod(interaction.options.getString("period"));
       await interaction.editReply(await renderLeaderboard(services, period, 0));
       return;
     }

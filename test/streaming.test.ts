@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { setImmediate } from "node:timers/promises";
 import test from "node:test";
-import { Events, type Client } from "discord.js";
+import { Events, type ButtonInteraction, type ChatInputCommandInteraction, type Client } from "discord.js";
+import { handleStreamLeaderboardPage, streamCommand, type StreamingServices } from "../src/modules/streaming/stream-command.js";
+import type { StreamPeriod } from "../src/modules/streaming/stream-store.js";
 import { summarizeStreams } from "../src/modules/streaming/stream-store.js";
 import { trackStreams } from "../src/modules/streaming/track-streams.js";
 
@@ -74,4 +76,57 @@ test("weekly, monthly, and lifetime points include legacy and duration rewards",
     weekly: { points: 1000 },
     monthly: { points: 1125 },
   });
+});
+
+test("the default leaderboard shows all-time and monthly points across pages", async (t) => {
+  const leaderboard = t.mock.fn(async (_day: string, _period: StreamPeriod) => Array.from({ length: 11 }, (_, index) => ({
+    userId: String(index + 1),
+    allTime: { points: 200 },
+    weekly: { points: 25 },
+    monthly: { points: 100 },
+  })));
+  const services: StreamingServices = {
+    guildId: "guild",
+    channelIds: new Set(),
+    timezone: "UTC",
+    dayKey: () => "2026-12-10",
+    store: {
+      leaderboard,
+      profile: async () => { throw new Error("Unexpected profile request"); },
+      recordReward: async () => { throw new Error("Unexpected reward write"); },
+    },
+  };
+  const editReply = t.mock.fn(async (reply: {
+    embeds: { data: { description: string } }[];
+    components: { components: { data: { custom_id: string } }[] }[];
+  }) => reply);
+  const user = { id: "host" };
+  async function openLeaderboard(period: StreamPeriod | null) {
+    await streamCommand.execute({
+      options: { getSubcommand: () => "leaderboard", getString: () => period },
+      deferReply: async () => {},
+      editReply,
+    } as unknown as ChatInputCommandInteraction, services);
+  }
+
+  await openLeaderboard(null);
+  const [firstPage] = editReply.mock.calls[0]!.arguments;
+  assert.match(firstPage.embeds[0]!.data.description, /All time `200` pts \| This month `100` pts/);
+  assert.doesNotMatch(firstPage.embeds[0]!.data.description, /This week/);
+
+  await handleStreamLeaderboardPage({
+    customId: firstPage.components[0]!.components[1]!.data.custom_id,
+    guildId: services.guildId,
+    message: { interactionMetadata: { user } },
+    user,
+    deferUpdate: async () => {},
+    editReply,
+  } as unknown as ButtonInteraction, services);
+  const [secondPage] = editReply.mock.calls[1]!.arguments;
+  assert.equal(secondPage.embeds[0]!.data.description, "**11.** <@11>\nAll time `200` pts | This month `100` pts");
+
+  await openLeaderboard("weekly");
+  const [weeklyPage] = editReply.mock.calls[2]!.arguments;
+  assert.match(weeklyPage.embeds[0]!.data.description, /This week `25` pts/);
+  assert.deepEqual(leaderboard.mock.calls.map(({ arguments: [, period] }) => period), ["allTime", "allTime", "weekly"]);
 });
