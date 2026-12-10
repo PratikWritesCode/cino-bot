@@ -7,6 +7,7 @@ import { createTmdbClient } from "./infrastructure/tmdb/client.js";
 import { createMongoWalletStore } from "./modules/economy/index.js";
 import { readStreamingConfig } from "./modules/streaming/config.js";
 import { createStreamStore } from "./modules/streaming/stream-store.js";
+import { createStreamUpdates } from "./modules/streaming/stream-updates.js";
 import { trackStreams } from "./modules/streaming/track-streams.js";
 import { createMongoWatchlistStore } from "./modules/watchlist/mongo-watchlist-store.js";
 
@@ -48,7 +49,9 @@ const client = new Client({
 });
 
 if (services.streaming) {
-  trackStreams(client, services.streaming, services.streaming.store);
+  const { streaming } = services;
+  const announce = createStreamUpdates(client, streaming, streaming.store);
+  trackStreams(client, streaming, streaming.store, announce);
 }
 
 client.once(Events.ClientReady, (readyClient) => {

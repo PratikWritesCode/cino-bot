@@ -15,6 +15,10 @@ export function readStreamingConfig() {
   if ([...channelIds].some((id) => !/^\d{17,20}$/.test(id))) {
     throw new Error("Set STREAM_CHANNEL_IDS to a comma-separated list of Discord channel IDs.");
   }
+  const updateChannelId = optionalEnv("STREAM_UPDATE_CHANNEL_ID");
+  if (updateChannelId && !/^\d{17,20}$/.test(updateChannelId)) {
+    throw new Error("Set STREAM_UPDATE_CHANNEL_ID to a Discord text channel ID.");
+  }
   const timezone = optionalEnv("STREAM_TIMEZONE") ?? "UTC";
   const dateFormat = new Intl.DateTimeFormat("en-CA", {
     timeZone: timezone,
@@ -27,6 +31,7 @@ export function readStreamingConfig() {
   return {
     guildId: requireEnv("ECONOMY_GUILD_ID"),
     channelIds,
+    updateChannelId,
     timezone,
     dayKey: (date: Date) => {
       const parts = Object.fromEntries(dateFormat.formatToParts(date).map(({ type, value }) => [type, value]));

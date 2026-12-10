@@ -96,6 +96,8 @@ Set `STREAM_CHANNEL_IDS` to the movie voice channels in `ECONOMY_GUILD_ID`. Set 
 
 Start Discord Go Live in a configured channel. Solo streams qualify. Earn 100 points after 60 continuous minutes, then 25 points for every additional 15 continuous minutes, up to 600 points per member per day. Stopping the stream or leaving the channel resets progress toward the next reward. The bot measures time from Discord voice state updates. Each reward counts toward the day its time milestone is reached. Days, Monday week starts, and the first of the month use `STREAM_TIMEZONE`. If the bot restarts or loses its Discord connection, start a new stream once it reconnects.
 
+Set `STREAM_UPDATE_CHANNEL_ID` to a text channel in `ECONOMY_GUILD_ID` to enable announcements. Give the bot **View Channel** and **Send Messages** in that channel. It posts when a tracked stream starts, when it earns its first points, and when it ends. The end recap includes the total points credited for that stream. The weekly recap highlights up to three hosts from the most recently completed Monday–Sunday week in `STREAM_TIMEZONE` and skips weeks with no points.
+
 ## Development
 
 | Action | Test bot (`.env.test`) | Production bot (`.env` or deployment environment) |

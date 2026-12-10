@@ -1,0 +1,60 @@
+import type { Client } from "discord.js";
+import type { StreamingConfig } from "./config.js";
+import { streamPeriodStarts, type StreamStore } from "./stream-store.js";
+
+export function createStreamUpdates(client: Client, config: StreamingConfig, store: StreamStore) {
+  const { updateChannelId, guildId, dayKey } = config;
+  if (!updateChannelId) return undefined;
+
+  const send = async (content: string, nonce?: string) => {
+    const channel = await client.channels.fetch(updateChannelId);
+    if (!channel?.isSendable() || !channel.isTextBased() || channel.isVoiceBased()
+      || channel.isDMBased() || channel.guildId !== guildId) {
+      throw new Error("STREAM_UPDATE_CHANNEL_ID must point to a writable text channel in ECONOMY_GUILD_ID.");
+    }
+    await channel.send({ content, allowedMentions: { parse: [] }, nonce, enforceNonce: nonce !== undefined });
+  };
+
+  let completedWeek: string | undefined;
+  let checkingRecap = false;
+  async function postWeeklyRecap() {
+    if (checkingRecap || !client.isReady() || !client.guilds.cache.get(guildId)?.available) return;
+    const now = new Date();
+    const monday = new Date(streamPeriodStarts(dayKey(now)).weekly);
+    const sunday = new Date(monday.getTime() - 86_400_000).toISOString().slice(0, 10);
+    if (sunday === completedWeek) return;
+
+    checkingRecap = true;
+    try {
+      const claim = await store.claimWeeklyRecap(sunday, now);
+      if (claim === "pending") return;
+      if (claim === "claimed") {
+        const leaders = (await store.leaderboard(sunday, "weekly")).slice(0, 3);
+        if (leaders.length) {
+          const rows = leaders.map(({ userId, weekly }, index) =>
+            `${index + 1}. <@${userId}> · **${weekly.points}** points`);
+          await send([
+            `🏆 **Last week's top streamers** · Week ending ${sunday}`,
+            ...rows,
+            "See more rankings with `/stream leaderboard`.",
+          ].join("\n"), `stream-week-${sunday}`);
+        }
+        await store.completeWeeklyRecap(sunday);
+      }
+      completedWeek = sunday;
+    } catch (error) {
+      console.error("Could not post the weekly stream recap. Will retry.", error instanceof Error ? error.message : "");
+    } finally {
+      checkingRecap = false;
+    }
+  }
+
+  setInterval(() => void postWeeklyRecap(), 60_000).unref();
+
+  let announcements = Promise.resolve();
+  return (content: string) => {
+    announcements = announcements.then(() => send(content)).catch((error: unknown) => {
+      console.error("Could not send a stream update.", error instanceof Error ? error.message : "");
+    });
+  };
+}

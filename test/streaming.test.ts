@@ -4,8 +4,9 @@ import { setImmediate } from "node:timers/promises";
 import test from "node:test";
 import { Events, type ButtonInteraction, type ChatInputCommandInteraction, type Client } from "discord.js";
 import { handleStreamLeaderboardPage, streamCommand, type StreamingServices } from "../src/modules/streaming/stream-command.js";
-import type { StreamPeriod } from "../src/modules/streaming/stream-store.js";
+import type { StreamPeriod, StreamStore } from "../src/modules/streaming/stream-store.js";
 import { summarizeStreams } from "../src/modules/streaming/stream-store.js";
+import { createStreamUpdates } from "../src/modules/streaming/stream-updates.js";
 import { trackStreams } from "../src/modules/streaming/track-streams.js";
 
 test("continuous solo Go Live time earns points, including after midnight", async (t) => {
@@ -19,13 +20,16 @@ test("continuous solo Go Live time earns points, including after midnight", asyn
     isReady: () => true,
     guilds: { cache: new Map([[guild.id, guild]]) },
   });
-  const recordReward = t.mock.fn(async (_userId: string, _day: string, _id: string, _points: number) => {});
+  // Only part of the first award fits under the daily cap. The balance resets at midnight.
+  const recordReward = t.mock.fn(async (_userId: string, _day: string, _id: string, points: number) => Math.min(points, 50));
+  const announcements: string[] = [];
   trackStreams(client as unknown as Client, {
     guildId: guild.id,
     channelIds: new Set([channelId]),
+    updateChannelId: undefined,
     timezone: "UTC",
     dayKey: (date) => date.toISOString().slice(0, 10),
-  }, { recordReward });
+  }, { recordReward }, (content) => announcements.push(content));
 
   function changeVoice(before: typeof host, after: typeof host) {
     client.emit(Events.VoiceStateUpdate, before, { ...after, guild });
@@ -55,6 +59,41 @@ test("continuous solo Go Live time earns points, including after midnight", asyn
   changeVoice(host, stopped);
   await advanceMinutes(189);
   assert.equal(recordReward.mock.callCount(), 3);
+  assert.equal(announcements.length, 5);
+  assert.match(announcements[0]!, /is live in <#movie-channel>/);
+  assert.match(announcements[1]!, /earned \*\*0 stream points/);
+  assert.match(announcements[2]!, /is live in <#movie-channel>/);
+  assert.match(announcements[3]!, /earned \*\*50 stream points.*still live/);
+  assert.match(announcements[4]!, /wrapped up .*earned \*\*100 stream points/);
+});
+
+test("the end recap waits for a reward earned as the stream stops", async (t) => {
+  const start = Date.parse("2026-12-09T20:00:00Z");
+  t.mock.timers.enable({ apis: ["Date", "setInterval"], now: start });
+  const guild = { id: "guild", available: true };
+  const host = { id: "host", guild, channelId: "movie-channel", member: { user: { bot: false } }, streaming: true };
+  const stopped = { ...host, streaming: false };
+  const client = Object.assign(new EventEmitter(), { isReady: () => true });
+  const announcements: string[] = [];
+  const credit = Promise.withResolvers<number>();
+  trackStreams(client as unknown as Client, {
+    guildId: guild.id,
+    channelIds: new Set([host.channelId]),
+    updateChannelId: undefined,
+    timezone: "UTC",
+    dayKey: (date) => date.toISOString().slice(0, 10),
+  }, { recordReward: () => credit.promise }, (content) => announcements.push(content));
+
+  client.emit(Events.VoiceStateUpdate, stopped, host);
+  t.mock.timers.setTime(start + 60 * 60_000);
+  client.emit(Events.VoiceStateUpdate, host, stopped);
+  assert.equal(announcements.length, 1);
+  credit.resolve(25);
+  await setImmediate();
+  assert.equal(announcements.length, 3);
+  assert.match(announcements[1]!, /^🎬.*25 stream points/);
+  assert.doesNotMatch(announcements[1]!, /still live/);
+  assert.match(announcements[2]!, /^🍿.*25 stream points/);
 });
 
 test("weekly, monthly, and lifetime points include legacy and duration rewards", () => {
@@ -70,6 +109,57 @@ test("weekly, monthly, and lifetime points include legacy and duration rewards",
   });
 });
 
+test("the weekly update recaps the completed local week and sends it only once", async (t) => {
+  const now = Date.parse("2026-12-13T19:00:00Z"); // Monday in Kolkata, Sunday in UTC.
+  t.mock.timers.enable({ apis: ["Date", "setInterval"], now });
+  const guild = { id: "guild", available: true };
+  const send = t.mock.fn(async (_message: { content: string; allowedMentions: { parse: string[] } }) => {});
+  const channel = {
+    guildId: guild.id, send, isSendable: () => true, isTextBased: () => true,
+    isVoiceBased: () => false, isDMBased: () => false,
+  };
+  const config = {
+    guildId: guild.id,
+    channelIds: new Set<string>(),
+    updateChannelId: "stream-updates",
+    timezone: "Asia/Kolkata",
+    dayKey: (date: Date) => new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit",
+    }).format(date),
+  };
+  const client = {
+    isReady: () => true,
+    channels: { fetch: async () => channel },
+    guilds: { cache: new Map([[guild.id, guild]]) },
+  } as unknown as Client;
+  const claimedWeeks = new Set<string>();
+  const leaderboard = t.mock.fn(async (_day: string, _period: StreamPeriod) =>
+    [550, 425, 300, 250].map((points, index) => ({
+      userId: `host${index + 1}`, allTime: { points }, weekly: { points }, monthly: { points },
+    })));
+  const store: StreamStore = {
+    leaderboard,
+    claimWeeklyRecap: async (week) => claimedWeeks.has(week) ? "posted" : "claimed",
+    completeWeeklyRecap: async (week) => { claimedWeeks.add(week); },
+    profile: async () => { throw new Error("Unexpected profile request"); },
+    recordReward: async () => { throw new Error("Unexpected reward write"); },
+  };
+
+  createStreamUpdates(client, config, store);
+  t.mock.timers.tick(60_000);
+  await setImmediate();
+  assert.deepEqual(leaderboard.mock.calls[0]?.arguments, ["2026-12-13", "weekly"]);
+  const message = send.mock.calls[0]?.arguments[0];
+  assert.match(message?.content ?? "", /1\. <@host1> · \*\*550\*\* points/);
+  assert.doesNotMatch(message?.content ?? "", /host4/);
+  assert.deepEqual(message?.allowedMentions, { parse: [] });
+
+  createStreamUpdates(client, config, store);
+  t.mock.timers.tick(60_000);
+  await setImmediate();
+  assert.equal(send.mock.callCount(), 1);
+});
+
 test("the default leaderboard shows all-time and monthly points across pages", async (t) => {
   const leaderboard = t.mock.fn(async (_day: string, _period: StreamPeriod) => Array.from({ length: 11 }, (_, index) => ({
     userId: String(index + 1),
@@ -80,12 +170,15 @@ test("the default leaderboard shows all-time and monthly points across pages", a
   const services: StreamingServices = {
     guildId: "guild",
     channelIds: new Set(),
+    updateChannelId: undefined,
     timezone: "UTC",
     dayKey: () => "2026-12-10",
     store: {
       leaderboard,
       profile: async () => { throw new Error("Unexpected profile request"); },
       recordReward: async () => { throw new Error("Unexpected reward write"); },
+      claimWeeklyRecap: async () => { throw new Error("Unexpected recap claim"); },
+      completeWeeklyRecap: async () => { throw new Error("Unexpected recap write"); },
     },
   };
   const editReply = t.mock.fn(async (reply: {
