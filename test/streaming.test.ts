@@ -8,15 +8,13 @@ import type { StreamPeriod } from "../src/modules/streaming/stream-store.js";
 import { summarizeStreams } from "../src/modules/streaming/stream-store.js";
 import { trackStreams } from "../src/modules/streaming/track-streams.js";
 
-test("only continuous Go Live time with an audience earns points, including after midnight", async (t) => {
-  const start = Date.parse("2026-12-09T21:20:00Z");
+test("continuous solo Go Live time earns points, including after midnight", async (t) => {
+  const start = Date.parse("2026-12-09T22:16:00Z");
   t.mock.timers.enable({ apis: ["Date", "setInterval"], now: start });
 
   const channelId = "movie-channel";
-  const audience = { id: "viewer", channelId, member: { user: { bot: false } }, streaming: false };
-  const host = { ...audience, id: "host", streaming: true };
-  const states = new Map([[audience.id, audience], [host.id, host]]);
-  const guild = { id: "guild", available: true, voiceStates: { cache: states } };
+  const host = { id: "host", channelId, member: { user: { bot: false } }, streaming: true };
+  const guild = { id: "guild", available: true };
   const client = Object.assign(new EventEmitter(), {
     isReady: () => true,
     guilds: { cache: new Map([[guild.id, guild]]) },
@@ -30,7 +28,6 @@ test("only continuous Go Live time with an audience earns points, including afte
   }, { recordReward });
 
   function changeVoice(before: typeof host, after: typeof host) {
-    states.set(after.id, after);
     client.emit(Events.VoiceStateUpdate, before, { ...after, guild });
   }
 
@@ -41,19 +38,14 @@ test("only continuous Go Live time with an audience earns points, including afte
   }
 
   const stopped = { ...host, streaming: false };
-  const botViewer = { ...audience, member: { user: { bot: true } } };
   changeVoice(stopped, host);
   await advanceMinutes(29);
-  changeVoice(audience, botViewer);
-  await advanceMinutes(40);
-  changeVoice(botViewer, audience);
-  await advanceMinutes(85);
   changeVoice(host, stopped);
   changeVoice(stopped, host);
-  await advanceMinutes(144);
+  await advanceMinutes(88);
   assert.equal(recordReward.mock.callCount(), 0);
 
-  await advanceMinutes(185);
+  await advanceMinutes(129);
   const rewards = recordReward.mock.calls.map(({ arguments: [userId, day, , points] }) => [userId, day, points]);
   assert.deepEqual(rewards, [
     [host.id, "2026-12-09", 100],
@@ -61,7 +53,7 @@ test("only continuous Go Live time with an audience earns points, including afte
     [host.id, "2026-12-10", 25],
   ]);
   changeVoice(host, stopped);
-  await advanceMinutes(245);
+  await advanceMinutes(189);
   assert.equal(recordReward.mock.callCount(), 3);
 });
 

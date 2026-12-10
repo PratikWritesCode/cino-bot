@@ -94,7 +94,7 @@ Set `STREAM_CHANNEL_IDS` to the movie voice channels in `ECONOMY_GUILD_ID`. Set 
 
 `/stream profile` and `/stream leaderboard` are registered as guild commands in `ECONOMY_GUILD_ID` only. Streaming points are stored per guild, and previously earned points count toward the totals.
 
-Start Discord Go Live in a configured channel with at least one other human member present. Earn 100 points after 60 continuous eligible minutes, then 25 points for every additional 15 continuous minutes, up to 600 points per member per day. Stopping the stream, leaving the channel, or losing the last eligible audience member resets progress toward the next reward. The bot measures time from Discord voice state updates. Each reward counts toward the day its time milestone is reached. Days, Monday week starts, and the first of the month use `STREAM_TIMEZONE`. If the bot restarts or loses its Discord connection, start a new stream once it reconnects.
+Start Discord Go Live in a configured channel. Solo streams qualify. Earn 100 points after 60 continuous minutes, then 25 points for every additional 15 continuous minutes, up to 600 points per member per day. Stopping the stream or leaving the channel resets progress toward the next reward. The bot measures time from Discord voice state updates. Each reward counts toward the day its time milestone is reached. Days, Monday week starts, and the first of the month use `STREAM_TIMEZONE`. If the bot restarts or loses its Discord connection, start a new stream once it reconnects.
 
 ## Development
 

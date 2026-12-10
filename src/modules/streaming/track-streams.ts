@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { Events, type Client, type Guild } from "discord.js";
+import { Events, type Client } from "discord.js";
 import { streamReward, type StreamingConfig } from "./config.js";
 import type { StreamStore } from "./stream-store.js";
 
 interface ActiveStream {
   channelId: string;
-  nextReward?: { at: number; points: number };
+  nextReward: { at: number; points: number };
 }
 
 export function trackStreams(client: Client, config: StreamingConfig, store: Pick<StreamStore, "recordReward">) {
@@ -34,9 +34,7 @@ export function trackStreams(client: Client, config: StreamingConfig, store: Pic
   }
 
   function creditStreams(now: number) {
-    for (const [userId, stream] of active) {
-      const reward = stream.nextReward;
-      if (!reward) continue;
+    for (const [userId, { nextReward: reward }] of active) {
       while (reward.at <= now) {
         pending.set(randomUUID(), { userId, day: config.dayKey(new Date(reward.at)), points: reward.points });
         reward.at += intervalMs;
@@ -46,36 +44,19 @@ export function trackStreams(client: Client, config: StreamingConfig, store: Pic
     void saveStreams();
   }
 
-  function refreshEligibility(guild: Guild, now: number) {
-    const humanCounts = new Map<string, number>();
-    for (const state of guild.voiceStates.cache.values()) {
-      if (state.channelId && config.channelIds.has(state.channelId) && state.member?.user.bot === false) {
-        humanCounts.set(state.channelId, (humanCounts.get(state.channelId) ?? 0) + 1);
-      }
-    }
-    for (const [userId, stream] of active) {
-      const state = guild.voiceStates.cache.get(userId);
-      if (!state?.streaming || state.channelId !== stream.channelId) {
-        active.delete(userId);
-      } else if ((humanCounts.get(stream.channelId) ?? 0) < 2) {
-        stream.nextReward = undefined;
-      } else {
-        stream.nextReward ??= { at: now + minimumMs, points: minimumPoints };
-      }
-    }
-  }
-
   client.on(Events.VoiceStateUpdate, (before, after) => {
-    const { guild, channelId } = after;
+    const { guild, channelId, id, streaming } = after;
     if (guild.id !== config.guildId || !client.isReady() || !guild.available) return;
 
     const now = Date.now();
-    // Settle time observed up to this update before applying the join, leave, or stop.
+    // Settle time observed up to this update before applying changes to the stream.
     creditStreams(now);
-    if (!before.streaming && after.streaming && channelId && config.channelIds.has(channelId) && after.member?.user.bot === false) {
-      active.set(after.id, { channelId });
+    const stream = active.get(id);
+    if (stream && (!streaming || channelId !== stream.channelId)) active.delete(id);
+
+    if (!before.streaming && streaming && channelId && config.channelIds.has(channelId) && after.member?.user.bot === false) {
+      active.set(id, { channelId, nextReward: { at: now + minimumMs, points: minimumPoints } });
     }
-    refreshEligibility(guild, now);
   });
 
   client.on(Events.ShardDisconnect, (_, shardId) => {
