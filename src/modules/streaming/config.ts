@@ -1,6 +1,11 @@
 import { optionalEnv, requireEnv } from "../../config/env.js";
 
-export const streamReward = { points: 100, dailyLimit: 2, minutes: 60 } as const;
+export const streamReward = {
+  minimumMinutes: 60,
+  intervalMinutes: 15,
+  intervalPoints: 25,
+  dailyPointLimit: 600,
+} as const;
 
 export function readStreamingConfig() {
   const channels = optionalEnv("STREAM_CHANNEL_IDS");

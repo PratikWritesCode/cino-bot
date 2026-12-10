@@ -8,15 +8,14 @@ export type StreamingServices = StreamingConfig & { store: StreamStore };
 
 export const streamLeaderboardPrefix = "cino:stream:leaderboard:";
 const hostsPerPage = 10;
-const formatDays = (count: number) => `${count} ${count === 1 ? "day" : "days"}`;
 const periodLabels = { allTime: "All time", weekly: "This week", monthly: "This month" } satisfies Record<StreamPeriod, string>;
 
 function streamPeriod(value: string | null | undefined): StreamPeriod {
   return value === "weekly" || value === "monthly" ? value : "allTime";
 }
 
-function formatTotals({ streams, points }: { streams: number; points: number }) {
-  return `\`${points.toLocaleString("en-US")}\` pts · \`${streams.toLocaleString("en-US")}\` ${streams === 1 ? "stream" : "streams"}`;
+function formatPoints({ points }: { points: number }) {
+  return `\`${points.toLocaleString("en-US")}\` pts`;
 }
 
 async function renderLeaderboard({ dayKey, store }: StreamingServices, period: StreamPeriod, requestedPage: number) {
@@ -27,7 +26,7 @@ async function renderLeaderboard({ dayKey, store }: StreamingServices, period: S
   const rows = leaders.slice(offset, offset + hostsPerPage).map((member, index) =>
     [
       `**${offset + index + 1}.** <@${member.userId}>`,
-      `All time ${formatTotals(member.allTime)} | Week ${formatTotals(member.weekly)} | Month ${formatTotals(member.monthly)}`,
+      `All time ${formatPoints(member.allTime)} | Week ${formatPoints(member.weekly)} | Month ${formatPoints(member.monthly)}`,
     ].join("\n"),
   );
   const embed = createEmbed(`🏆 Streaming Points Leaderboard · ${periodLabels[period]}`)
@@ -75,8 +74,8 @@ export async function handleStreamLeaderboardPage(interaction: ButtonInteraction
 export const streamCommand: Command<StreamingServices> = {
   data: new SlashCommandBuilder()
     .setName("stream")
-    .setDescription("See movie hosting points and the server's streaming streaks.")
-    .addSubcommand((option) => option.setName("profile").setDescription("See a member's hosting points and streaks.")
+    .setDescription("See movie hosting points and the server leaderboard.")
+    .addSubcommand((option) => option.setName("profile").setDescription("See a member's streaming points.")
       .addUserOption((user) => user.setName("user").setDescription("Whose streaming profile to view. Defaults to you.")))
     .addSubcommand((option) => option.setName("leaderboard").setDescription("Browse the server's streaming points leaderboard.")
       .addStringOption((period) => period.setName("period").setDescription("Which period to rank by. Defaults to all time.")
@@ -98,14 +97,12 @@ export const streamCommand: Command<StreamingServices> = {
     const today = dayKey(new Date());
     const targetId = interaction.options.getUser("user")?.id ?? interaction.user.id;
     const ownProfile = targetId === interaction.user.id;
-    const { allTime, weekly, monthly, currentStreak, bestStreak } = await store.profile(targetId, today);
+    const { allTime, weekly, monthly } = await store.profile(targetId, today);
     const embed = createEmbed(ownProfile ? `🎥 ${interaction.user.username}'s Streaming Profile` : "🎥 Streaming Profile")
       .addFields(
-        { name: periodLabels.allTime, value: formatTotals(allTime), inline: true },
-        { name: periodLabels.weekly, value: formatTotals(weekly), inline: true },
-        { name: periodLabels.monthly, value: formatTotals(monthly), inline: true },
-        { name: "🔥 Current streak", value: `\`${formatDays(currentStreak)}\``, inline: true },
-        { name: "🏅 Best streak", value: `\`${formatDays(bestStreak)}\``, inline: true },
+        { name: periodLabels.allTime, value: formatPoints(allTime), inline: true },
+        { name: periodLabels.weekly, value: formatPoints(weekly), inline: true },
+        { name: periodLabels.monthly, value: formatPoints(monthly), inline: true },
       )
       .setFooter({ text: `Weeks start on Monday (${timezone}).` });
     if (!ownProfile) embed.setDescription(`<@${targetId}>`);

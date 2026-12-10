@@ -50,7 +50,7 @@ export async function getHelpSections(
     }] : []),
     ...(streaming && streaming.guildId === interaction.guildId ? [{
       id: "streaming", title: "Movie hosting", emoji: "🎥",
-      description: "Earn points and build streaks by hosting movie streams.",
+      description: "Earn points for time spent hosting movie streams.",
       commands: [streamCommand],
       compactSubcommands: true,
     }] : []),

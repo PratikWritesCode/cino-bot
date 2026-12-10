@@ -5,26 +5,27 @@ import type { StreamStore } from "./stream-store.js";
 
 interface ActiveStream {
   channelId: string;
-  eligibleSince?: number;
-  qualified: boolean;
+  nextReward?: { at: number; points: number };
 }
 
-export function trackStreams(client: Client, config: StreamingConfig, store: Pick<StreamStore, "recordStream">) {
+export function trackStreams(client: Client, config: StreamingConfig, store: Pick<StreamStore, "recordReward">) {
   const active = new Map<string, ActiveStream>();
-  const pending = new Map<string, { userId: string; day: string }>();
-  const minimumMs = streamReward.minutes * 60_000;
+  const pending = new Map<string, { userId: string; day: string; points: number }>();
+  const minimumMs = streamReward.minimumMinutes * 60_000;
+  const intervalMs = streamReward.intervalMinutes * 60_000;
+  const minimumPoints = (minimumMs / intervalMs) * streamReward.intervalPoints;
   let saving = false;
 
   async function saveStreams() {
     if (saving || !pending.size) return;
     saving = true;
     try {
-      for (const [id, { userId, day }] of pending) {
+      for (const [id, { userId, day, points }] of pending) {
         try {
-          await store.recordStream(userId, day, id);
+          await store.recordReward(userId, day, id, points);
           pending.delete(id);
         } catch (error) {
-          console.error("Could not save a qualifying stream. Will retry.", error instanceof Error ? error.name : "");
+          console.error("Could not save a streaming reward. Will retry.", error instanceof Error ? error.name : "");
         }
       }
     } finally {
@@ -32,14 +33,15 @@ export function trackStreams(client: Client, config: StreamingConfig, store: Pic
     }
   }
 
-  function qualifyStreams(now: number) {
+  function creditStreams(now: number) {
     for (const [userId, stream] of active) {
-      if (stream.qualified || stream.eligibleSince === undefined) continue;
-      const qualifiedAt = stream.eligibleSince + minimumMs;
-      if (qualifiedAt > now) continue;
-
-      stream.qualified = true;
-      pending.set(randomUUID(), { userId, day: config.dayKey(new Date(qualifiedAt)) });
+      const reward = stream.nextReward;
+      if (!reward) continue;
+      while (reward.at <= now) {
+        pending.set(randomUUID(), { userId, day: config.dayKey(new Date(reward.at)), points: reward.points });
+        reward.at += intervalMs;
+        reward.points = streamReward.intervalPoints;
+      }
     }
     void saveStreams();
   }
@@ -56,9 +58,9 @@ export function trackStreams(client: Client, config: StreamingConfig, store: Pic
       if (!state?.streaming || state.channelId !== stream.channelId) {
         active.delete(userId);
       } else if ((humanCounts.get(stream.channelId) ?? 0) < 2) {
-        stream.eligibleSince = undefined;
+        stream.nextReward = undefined;
       } else {
-        stream.eligibleSince ??= now;
+        stream.nextReward ??= { at: now + minimumMs, points: minimumPoints };
       }
     }
   }
@@ -69,9 +71,9 @@ export function trackStreams(client: Client, config: StreamingConfig, store: Pic
 
     const now = Date.now();
     // Settle time observed up to this update before applying the join, leave, or stop.
-    qualifyStreams(now);
+    creditStreams(now);
     if (!before.streaming && after.streaming && channelId && config.channelIds.has(channelId) && after.member?.user.bot === false) {
-      active.set(after.id, { channelId, qualified: false });
+      active.set(after.id, { channelId });
     }
     refreshEligibility(guild, now);
   });
@@ -85,7 +87,7 @@ export function trackStreams(client: Client, config: StreamingConfig, store: Pic
   setInterval(() => {
     const guild = client.guilds.cache.get(config.guildId);
     if (client.isReady() && guild?.available) {
-      qualifyStreams(Date.now());
+      creditStreams(Date.now());
     } else {
       active.clear();
       void saveStreams();

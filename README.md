@@ -46,7 +46,7 @@ Cino Bot is a TypeScript Discord bot for movie and TV lookups, trailers, regiona
 | `/sell item`, `/sell duplicates` | Sell a selected item or sell spare loot while keeping one of each item. |
 | `/collection` | Check your Backlot and Flooded Set discoveries and unlock profile trophies. |
 | `/shop` | Browse reusable gear. Use `buy` to choose an item and confirm its price. |
-| `/stream profile` | See all-time, weekly, and monthly streams and points, plus streaks. Use `user` to view another member. |
+| `/stream profile` | See all-time, weekly, and monthly streaming points. Use `user` to view another member. |
 | `/stream leaderboard` | Browse hosts by points, ten per page. Use `period` to rank by this week or this month. |
 
 Watch listings show availability in the United States. This product uses the TMDB API but is not endorsed or certified by TMDB. Watch listings are provided by JustWatch.
@@ -92,9 +92,9 @@ Net worth is your wallet balance plus the purchase value of your owned gear and 
 
 Set `STREAM_CHANNEL_IDS` to the movie voice channels in `ECONOMY_GUILD_ID`. Set `STREAM_TIMEZONE` to the server's preferred timezone, such as `Asia/Kolkata`. Run the matching economy registration script and restart the bot.
 
-`/stream profile` and `/stream leaderboard` are registered as guild commands in `ECONOMY_GUILD_ID` only. Streaming rewards and streaks are stored per guild, even when multiple bot deployments share a database.
+`/stream profile` and `/stream leaderboard` are registered as guild commands in `ECONOMY_GUILD_ID` only. Streaming points are stored per guild, and previously earned points count toward the totals.
 
-Start Discord Go Live in a configured channel and keep streaming there for 60 continuous minutes with at least one other human member in the channel. The first two qualifying streams each day earn 100 streaming points each. Later qualifying streams increase your stream count for that day. The bot credits the day the stream reaches 60 minutes, and each calendar day adds at most one day to a streak. Weeks start on Monday and monthly totals start on the first day of the month, both in `STREAM_TIMEZONE`. Streams beyond the daily cap from before stream counts were introduced are unavailable in the historical totals. If the bot restarts or loses its Discord connection, start a new stream once it reconnects.
+Start Discord Go Live in a configured channel with at least one other human member present. Earn 100 points after 60 continuous eligible minutes, then 25 points for every additional 15 continuous minutes, up to 600 points per member per day. Stopping the stream, leaving the channel, or losing the last eligible audience member resets progress toward the next reward. The bot measures time from Discord voice state updates. Each reward counts toward the day its time milestone is reached. Days, Monday week starts, and the first of the month use `STREAM_TIMEZONE`. If the bot restarts or loses its Discord connection, start a new stream once it reconnects.
 
 ## Development
 
@@ -104,7 +104,7 @@ Start Discord Go Live in a configured channel and keep streaming there for 60 co
 | Register global commands | `npm run register:global` | `npm run register:global:prod` |
 | Register global commands and `/stream` in the configured hosting server | `npm run register:economy` | `npm run register:economy:prod` |
 
-Test bot commands read settings exclusively from `.env.test`. Run `npm run typecheck` to check TypeScript and `npm test` to check loot and inventory behavior. Rerun the matching registration script when a slash command definition changes. Global registration replaces the selected application's global command list.
+Test bot commands read settings exclusively from `.env.test`. Run `npm run typecheck` to check TypeScript and `npm test` to check loot, inventory, and streaming rewards. Rerun the matching registration script when a slash command definition changes. Global registration replaces the selected application's global command list.
 
 - [`src/discord/`](src/discord/) dispatches interactions and shares command definitions with the registration scripts.
 - [`src/modules/`](src/modules/) groups commands by feature, and [`src/infrastructure/`](src/infrastructure/) holds the TMDB client and MongoDB connection.
