@@ -1,6 +1,28 @@
-import type { Client } from "discord.js";
+import { DiscordAPIError, escapeMarkdown, RESTJSONErrorCodes, type Client, type Guild } from "discord.js";
 import type { StreamingConfig } from "./config.js";
 import { streamPeriodStarts, type StreamStore } from "./stream-store.js";
+
+export function formatStreamName(username: string, nickname?: string | null) {
+  const name = nickname ? `${username} (${nickname})` : username;
+  const text = name.replace(/[\r\n]+/g, " ").replace(/<(?=[@#:]|a:)|@(?=everyone|here)/g, "$&\u200b");
+  return escapeMarkdown(text);
+}
+
+async function fetchStreamName(guild: Guild, userId: string) {
+  try {
+    const member = await guild.members.fetch({ user: userId, force: true });
+    return formatStreamName(member.user.username, member.nickname);
+  } catch (error) {
+    if (!(error instanceof DiscordAPIError) || error.code !== RESTJSONErrorCodes.UnknownMember) throw error;
+  }
+  try {
+    const user = await guild.client.users.fetch(userId);
+    return formatStreamName(user.username);
+  } catch (error) {
+    if (!(error instanceof DiscordAPIError) || error.code !== RESTJSONErrorCodes.UnknownUser) throw error;
+    return "Former member";
+  }
+}
 
 export function createStreamUpdates(client: Client, config: StreamingConfig, store: StreamStore) {
   const { updateChannelId, guildId, dayKey } = config;
@@ -18,7 +40,9 @@ export function createStreamUpdates(client: Client, config: StreamingConfig, sto
   let completedWeek: string | undefined;
   let checkingRecap = false;
   async function postWeeklyRecap() {
-    if (checkingRecap || !client.isReady() || !client.guilds.cache.get(guildId)?.available) return;
+    if (checkingRecap || !client.isReady()) return;
+    const guild = client.guilds.cache.get(guildId);
+    if (!guild?.available) return;
     const now = new Date();
     const monday = new Date(streamPeriodStarts(dayKey(now)).weekly);
     const sunday = new Date(monday.getTime() - 86_400_000).toISOString().slice(0, 10);
@@ -31,8 +55,8 @@ export function createStreamUpdates(client: Client, config: StreamingConfig, sto
       if (claim === "claimed") {
         const leaders = (await store.leaderboard(sunday, "weekly")).slice(0, 3);
         if (leaders.length) {
-          const rows = leaders.map(({ userId, weekly }, index) =>
-            `${index + 1}. <@${userId}> · **${weekly.points}** points`);
+          const rows = await Promise.all(leaders.map(async ({ userId, weekly }, index) =>
+            `${index + 1}. ${await fetchStreamName(guild, userId)} · **${weekly.points}** points`));
           await send([
             `🏆 **Last week's top streamers** · Week ending ${sunday}`,
             ...rows,

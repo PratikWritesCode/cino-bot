@@ -2,9 +2,11 @@ import { randomUUID } from "node:crypto";
 import { Events, type Client } from "discord.js";
 import { streamReward, type StreamingConfig } from "./config.js";
 import type { StreamStore } from "./stream-store.js";
+import { formatStreamName } from "./stream-updates.js";
 
 interface ActiveStream {
   userId: string;
+  name: string;
   channelId: string;
   startedAt: number;
   endedAt?: number;
@@ -38,7 +40,7 @@ export function trackStreams(
   function announceRecap(stream: ActiveStream) {
     if (stream.endedAt === undefined || stream.pendingRewards) return;
     const duration = formatDuration(stream.endedAt - stream.startedAt);
-    announce?.(`🍿 <@${stream.userId}> wrapped up in <#${stream.channelId}> after **${duration}** and earned **${stream.creditedPoints} stream points**.`);
+    announce?.(`🍿 ${stream.name} wrapped up in <#${stream.channelId}> after **${duration}** and earned **${stream.creditedPoints} stream points**.`);
   }
 
   async function saveStreams() {
@@ -61,7 +63,7 @@ export function trackStreams(
         if (credited > 0 && !stream.creditedPoints) {
           const duration = formatDuration(at - stream.startedAt);
           const live = active.get(stream.userId) === stream ? " The stream is still live!" : "";
-          announce?.(`🎬 <@${stream.userId}> earned **${credited} stream points** after **${duration}** in <#${stream.channelId}>.${live}`);
+          announce?.(`🎬 ${stream.name} earned **${credited} stream points** after **${duration}** in <#${stream.channelId}>.${live}`);
         }
         stream.creditedPoints += credited;
         announceRecap(stream);
@@ -85,7 +87,7 @@ export function trackStreams(
   }
 
   client.on(Events.VoiceStateUpdate, (before, after) => {
-    const { guild, channelId, id, streaming } = after;
+    const { guild, channelId, id, member, streaming } = after;
     if (guild.id !== config.guildId || !client.isReady() || !guild.available) return;
 
     const now = Date.now();
@@ -98,16 +100,18 @@ export function trackStreams(
       announceRecap(stream);
     }
 
-    if (!before.streaming && streaming && channelId && config.channelIds.has(channelId) && after.member?.user.bot === false) {
+    if (!before.streaming && streaming && channelId && config.channelIds.has(channelId) && member?.user.bot === false) {
+      const name = formatStreamName(member.user.username, member.nickname);
       active.set(id, {
         userId: id,
+        name,
         channelId,
         startedAt: now,
         creditedPoints: 0,
         pendingRewards: 0,
         nextReward: { at: now + minimumMs, points: minimumPoints },
       });
-      announce?.(`🔴 <@${id}> is live in <#${channelId}>. Join the voice channel to watch!`);
+      announce?.(`🔴 ${name} is live in <#${channelId}>. Join the voice channel to watch!`);
     }
   });
 
