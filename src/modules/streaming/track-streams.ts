@@ -19,9 +19,10 @@ function formatDuration(milliseconds: number) {
   const minutes = Math.floor(milliseconds / 60_000);
   const hours = Math.floor(minutes / 60);
   const remainder = minutes % 60;
-  if (!minutes) return "less than a minute";
+  if (!minutes) return "<1 min";
   if (!hours) return `${minutes} min`;
-  return remainder ? `${hours} hr ${remainder} min` : `${hours} hr`;
+  const hourText = `${hours} ${hours === 1 ? "hr" : "hrs"}`;
+  return remainder ? `${hourText} ${remainder} min` : hourText;
 }
 
 export function trackStreams(
@@ -40,7 +41,7 @@ export function trackStreams(
   function announceRecap(stream: ActiveStream) {
     if (stream.endedAt === undefined || stream.pendingRewards) return;
     const duration = formatDuration(stream.endedAt - stream.startedAt);
-    announce?.(`🍿 ${stream.name} wrapped up in <#${stream.channelId}> after **${duration}** and earned **${stream.creditedPoints} stream points**.`);
+    announce?.(`${stream.name} ended their stream after \`${duration}\` and earned \`${stream.creditedPoints} pts\``);
   }
 
   async function saveStreams() {
@@ -61,9 +62,7 @@ export function trackStreams(
         pending.delete(id);
         stream.pendingRewards--;
         if (credited > 0 && !stream.creditedPoints) {
-          const duration = formatDuration(at - stream.startedAt);
-          const live = active.get(stream.userId) === stream ? " The stream is still live!" : "";
-          announce?.(`🎬 ${stream.name} earned **${credited} stream points** after **${duration}** in <#${stream.channelId}>.${live}`);
+          announce?.(`${stream.name} earned ${credited} stream points`);
         }
         stream.creditedPoints += credited;
         announceRecap(stream);
@@ -111,7 +110,7 @@ export function trackStreams(
         pendingRewards: 0,
         nextReward: { at: now + minimumMs, points: minimumPoints },
       });
-      announce?.(`🔴 ${name} is live in <#${channelId}>. Join the voice channel to watch!`);
+      announce?.(`${name} is live, click to watch: <#${channelId}>`);
     }
   });
 

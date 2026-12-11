@@ -60,11 +60,11 @@ test("continuous solo Go Live time earns points, including after midnight", asyn
   await advanceMinutes(189);
   assert.equal(recordReward.mock.callCount(), 3);
   assert.equal(announcements.length, 5);
-  assert.match(announcements[0]!, /riya \(Movie Host\) is live in <#movie-channel>/);
-  assert.match(announcements[1]!, /earned \*\*0 stream points/);
-  assert.match(announcements[2]!, /is live in <#movie-channel>/);
-  assert.match(announcements[3]!, /riya \(Movie Host\) earned \*\*50 stream points.*still live/);
-  assert.match(announcements[4]!, /riya \(Movie Host\) wrapped up .*earned \*\*100 stream points/);
+  assert.equal(announcements[0], "`riya (Movie Host)` is live, click to watch: <#movie-channel>");
+  assert.equal(announcements[1], "`riya (Movie Host)` ended their stream after `29 min` and earned `0 pts`");
+  assert.match(announcements[2]!, /is live, click to watch: <#movie-channel>/);
+  assert.equal(announcements[3], "`riya (Movie Host)` earned 50 stream points");
+  assert.equal(announcements[4], "`riya (Movie Host)` ended their stream after `1 hr 40 min` and earned `100 pts`");
 });
 
 test("the end recap waits for a reward earned as the stream stops", async (t) => {
@@ -91,9 +91,8 @@ test("the end recap waits for a reward earned as the stream stops", async (t) =>
   credit.resolve(25);
   await setImmediate();
   assert.equal(announcements.length, 3);
-  assert.match(announcements[1]!, /^🎬 sam earned \*\*25 stream points/);
-  assert.doesNotMatch(announcements[1]!, /still live/);
-  assert.match(announcements[2]!, /^🍿.*25 stream points/);
+  assert.equal(announcements[1], "`sam` earned 25 stream points");
+  assert.equal(announcements[2], "`sam` ended their stream after `1 hr` and earned `25 pts`");
 });
 
 test("weekly, monthly, and lifetime points include legacy and duration rewards", () => {
@@ -118,7 +117,7 @@ test("the weekly update recaps the completed local week and sends it only once",
     members: {
       fetch: async ({ user }: { user: string }) => {
         if (user === "host1") return { user: { username: "riya" }, nickname: "Movie Host" };
-        if (user === "host2") return { user: { username: "sam" }, nickname: "*movie* <@123> @everyone" };
+        if (user === "host2") return { user: { username: "sam" }, nickname: "`movie` <@123> @everyone" };
         const code = RESTJSONErrorCodes.UnknownMember;
         throw new DiscordAPIError({ code, message: "Unknown Member" }, code, 404, "GET", "", {});
       },
@@ -162,11 +161,12 @@ test("the weekly update recaps the completed local week and sends it only once",
   await setImmediate();
   assert.deepEqual(leaderboard.mock.calls[0]?.arguments, ["2026-12-13", "weekly"]);
   const message = send.mock.calls[0]?.arguments[0];
-  assert.match(message?.content ?? "", /1\. riya \(Movie Host\) · \*\*550\*\* points/);
-  assert.ok(message?.content.includes("2. sam (\\*movie\\* <\u200b@123> @\u200beveryone)"));
-  assert.match(message?.content ?? "", /3\. maya · \*\*300\*\* points/);
-  assert.doesNotMatch(message?.content ?? "", /<@|@everyone/);
-  assert.doesNotMatch(message?.content ?? "", /host4/);
+  assert.equal(message?.content, [
+    "**Last week's top streamers**",
+    "1. `riya (Movie Host)` · 550 pts",
+    "2. `sam (ˋmovieˋ <\u200b@123> @\u200beveryone)` · 425 pts",
+    "3. `maya` · 300 pts",
+  ].join("\n"));
   assert.deepEqual(message?.allowedMentions, { parse: [] });
 
   createStreamUpdates(client, config, store);

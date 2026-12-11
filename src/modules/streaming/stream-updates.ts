@@ -1,11 +1,13 @@
-import { DiscordAPIError, escapeMarkdown, RESTJSONErrorCodes, type Client, type Guild } from "discord.js";
+import { DiscordAPIError, inlineCode, RESTJSONErrorCodes, type Client, type Guild } from "discord.js";
 import type { StreamingConfig } from "./config.js";
 import { streamPeriodStarts, type StreamStore } from "./stream-store.js";
 
 export function formatStreamName(username: string, nickname?: string | null) {
   const name = nickname ? `${username} (${nickname})` : username;
-  const text = name.replace(/[\r\n]+/g, " ").replace(/<(?=[@#:]|a:)|@(?=everyone|here)/g, "$&\u200b");
-  return escapeMarkdown(text);
+  // A backtick in a nickname would close the inline code span.
+  const text = name.replace(/[\r\n]+/g, " ").replaceAll("`", "ˋ")
+    .replace(/<(?=[@#:]|a:)|@(?=everyone|here)/g, "$&\u200b");
+  return inlineCode(text);
 }
 
 async function fetchStreamName(guild: Guild, userId: string) {
@@ -20,7 +22,7 @@ async function fetchStreamName(guild: Guild, userId: string) {
     return formatStreamName(user.username);
   } catch (error) {
     if (!(error instanceof DiscordAPIError) || error.code !== RESTJSONErrorCodes.UnknownUser) throw error;
-    return "Former member";
+    return inlineCode("Former member");
   }
 }
 
@@ -56,12 +58,8 @@ export function createStreamUpdates(client: Client, config: StreamingConfig, sto
         const leaders = (await store.leaderboard(sunday, "weekly")).slice(0, 3);
         if (leaders.length) {
           const rows = await Promise.all(leaders.map(async ({ userId, weekly }, index) =>
-            `${index + 1}. ${await fetchStreamName(guild, userId)} · **${weekly.points}** points`));
-          await send([
-            `🏆 **Last week's top streamers** · Week ending ${sunday}`,
-            ...rows,
-            "See more rankings with `/stream leaderboard`.",
-          ].join("\n"), `stream-week-${sunday}`);
+            `${index + 1}. ${await fetchStreamName(guild, userId)} · ${weekly.points} pts`));
+          await send(["**Last week's top streamers**", ...rows].join("\n"), `stream-week-${sunday}`);
         }
         await store.completeWeeklyRecap(sunday);
       }
