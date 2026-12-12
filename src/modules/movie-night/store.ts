@@ -3,7 +3,7 @@ import type { TitleResult } from "../entertainment/services/title-search.js";
 
 export type MovieNightStatus = "draft" | "scheduled" | "active" | "completed" | "cancelled";
 export type MovieNightFilm = Pick<TitleResult, "name" | "year" | "overview" | "posterUrl" | "imdbId" | "letterboxdUrl" | "detailsUrl">
-  & { runtime: number | null };
+  & { runtime: number | null; rating?: number | null; trailerUrl?: string | null; backdropUrl?: string | null };
 
 export interface MovieNightDraft {
   guildId: string;

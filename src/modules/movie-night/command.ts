@@ -129,8 +129,9 @@ async function previewSchedule(interaction: ChatInputCommandInteraction, service
     return;
   }
   const films: MovieNightFilm[] = await Promise.all(titles.flatMap((title) => title ? [title] : []).map(async (title) => ({
-    name: title.name, year: title.year, overview: title.overview, posterUrl: title.posterUrl, imdbId: title.imdbId,
-    detailsUrl: title.detailsUrl, runtime: title.details?.runtimeMinutes ?? null,
+    name: title.name, year: title.year, overview: title.overview, posterUrl: title.posterUrl, backdropUrl: title.backdropUrl, imdbId: title.imdbId,
+    detailsUrl: title.detailsUrl, runtime: title.details?.runtimeMinutes ?? null, rating: title.rating,
+    trailerUrl: title.details?.trailerUrl ?? null,
     letterboxdUrl: await services.findLetterboxdUrl?.("movie", title.id, title.imdbId),
   })));
   const event = await services.store.saveDraft({
@@ -247,9 +248,11 @@ async function publishMovieNight(guild: Guild, event: MovieNight, store: MovieNi
     if (!created) {
       if (event.start.getTime() <= Date.now()) return "That start time has passed. Create a new preview with a future time.";
       if (!event.creationStarted) await store.beginCreation(event);
+      const image = await fetchMovieNightBanner(event.films[0]?.backdropUrl);
       created = await guild.scheduledEvents.create({
         name: event.name, scheduledStartTime: event.start, channel: voice.id, entityType: GuildScheduledEventEntityType.Voice,
-        privacyLevel: GuildScheduledEventPrivacyLevel.GuildOnly, description, reason: `Movie night requested by ${event.organizerId}`,
+        privacyLevel: GuildScheduledEventPrivacyLevel.GuildOnly, description,
+        ...(image ? { image } : {}), reason: `Movie night requested by ${event.organizerId}`,
       });
     }
     await store.attachEvent(event, created.id);
@@ -260,6 +263,25 @@ async function publishMovieNight(guild: Guild, event: MovieNight, store: MovieNi
   });
   await store.publish(event, message.id);
   return `Movie night scheduled and posted in <#${event.announcementChannelId}>.`;
+}
+
+async function fetchMovieNightBanner(url: string | null | undefined): Promise<Buffer | undefined> {
+  if (!url) return undefined;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:" || parsed.hostname !== "image.tmdb.org") return undefined;
+    const response = await fetch(parsed, { signal: AbortSignal.timeout(5000) });
+    if (!response.ok || !response.headers.get("content-type")?.startsWith("image/")) return undefined;
+    const maxBytes = 10 * 1024 * 1024;
+    const declaredSize = Number(response.headers.get("content-length"));
+    if (declaredSize > maxBytes) return undefined;
+    const data = Buffer.from(await response.arrayBuffer());
+    if (!data.length || data.length > maxBytes) return undefined;
+    return data;
+  } catch (error) {
+    console.warn("Could not load the movie-night banner image.", error instanceof Error ? error.message : "");
+    return undefined;
+  }
 }
 
 async function deleteMovieNight(guild: Guild, event: MovieNight, store: MovieNightStore) {

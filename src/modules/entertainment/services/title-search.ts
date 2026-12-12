@@ -48,6 +48,7 @@ export interface TitleResult {
   overview: string;
   rating: number | null;
   posterUrl: string | null;
+  backdropUrl?: string | null;
   detailsUrl: string;
   imdbId?: string;
   letterboxdUrl?: string;

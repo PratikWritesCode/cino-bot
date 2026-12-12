@@ -12,6 +12,7 @@ interface SearchResult {
   vote_average?: number;
   vote_count?: number;
   poster_path?: string | null;
+  backdrop_path?: string | null;
   imdb_id?: string | null;
   external_ids?: { imdb_id?: string | null };
 }
@@ -118,6 +119,7 @@ function titleResult(summary: TitleSummary, result: SearchResult, details: TmdbD
   const titleData = details ?? result;
   const date = titleData[dateField] || result[dateField];
   const poster = titleData.poster_path || result.poster_path;
+  const backdrop = titleData.backdrop_path || result.backdrop_path;
   return {
     id: summary.id,
     name: summary.name,
@@ -125,6 +127,7 @@ function titleResult(summary: TitleSummary, result: SearchResult, details: TmdbD
     overview: titleData.overview || result.overview || "",
     rating: (titleData.vote_count ?? result.vote_count ?? 0) > 0 ? titleData.vote_average ?? result.vote_average ?? null : null,
     posterUrl: poster ? `https://image.tmdb.org/t/p/w500${poster}` : null,
+    backdropUrl: backdrop ? `https://image.tmdb.org/t/p/w1280${backdrop}` : null,
     detailsUrl: tmdbTitleUrl(summary.mediaType, summary.id),
     imdbId: imdbIdFrom(titleData) ?? summary.imdbId,
     details: details ? mapDetails(details, date, region) : undefined,
