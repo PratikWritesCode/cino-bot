@@ -4,95 +4,78 @@ import { setImmediate } from "node:timers/promises";
 import test from "node:test";
 import { DiscordAPIError, Events, RESTJSONErrorCodes, type ButtonInteraction, type ChatInputCommandInteraction, type Client } from "discord.js";
 import { handleStreamLeaderboardPage, streamCommand, type StreamingServices } from "../src/modules/streaming/stream-command.js";
-import type { StreamPeriod, StreamStore } from "../src/modules/streaming/stream-store.js";
+import type { StreamPeriod, StreamSession, StreamStore } from "../src/modules/streaming/stream-store.js";
+import { cappedPoints, firstAwardMs, scoreSession } from "../src/modules/streaming/session-score.js";
 import { summarizeStreams } from "../src/modules/streaming/stream-store.js";
 import { createStreamUpdates } from "../src/modules/streaming/stream-updates.js";
 import { trackStreams } from "../src/modules/streaming/track-streams.js";
 
-test("continuous solo Go Live time earns points, including after midnight", async (t) => {
-  const start = Date.parse("2026-12-09T22:16:00Z");
-  t.mock.timers.enable({ apis: ["Date", "setInterval"], now: start });
+const utcDay = (date: Date) => date.toISOString().slice(0, 10);
+const minute = 60_000;
 
-  const channelId = "movie-channel";
-  const host = { id: "host", channelId, member: { user: { bot: false, username: "riya" }, nickname: "Movie Host" }, streaming: true };
-  const guild = { id: "guild", available: true };
-  const client = Object.assign(new EventEmitter(), {
-    isReady: () => true,
-    guilds: { cache: new Map([[guild.id, guild]]) },
-  });
-  // Only part of the first award fits under the daily cap. The balance resets at midnight.
-  const recordReward = t.mock.fn(async (_userId: string, _day: string, _id: string, points: number) => Math.min(points, 50));
-  const announcements: string[] = [];
-  trackStreams(client as unknown as Client, {
-    guildId: guild.id,
-    channelIds: new Set([channelId]),
-    updateChannelId: undefined,
-    timezone: "UTC",
-    dayKey: (date) => date.toISOString().slice(0, 10),
-  }, { recordReward }, (content) => announcements.push(content));
-
-  function changeVoice(before: typeof host, after: typeof host) {
-    client.emit(Events.VoiceStateUpdate, before, { ...after, guild });
+test("separate sessions unlock 25 points at 20 minutes and every 15 minutes thereafter", () => {
+  const start = Date.UTC(2026, 11, 1, 12);
+  const first = scoreSession(start, start + 12 * minute, firstAwardMs, utcDay)[0]!;
+  assert.equal(first.points, 0);
+  const nextStart = start + 4 * 3_600_000;
+  const second = scoreSession(nextStart, nextStart + 8 * minute, first.untilNext, utcDay)[0]!;
+  assert.equal(second.points, 25);
+  assert.equal(second.untilNext, 15 * minute);
+  for (const [minutes, points] of [[19, 0], [20, 25], [34, 25], [35, 50], [50, 75], [60, 75]]) {
+    assert.equal(scoreSession(start, start + minutes * minute, firstAwardMs, utcDay)[0]!.points, points);
   }
-
-  async function advanceMinutes(minutes: number) {
-    t.mock.timers.setTime(start + minutes * 60_000);
-    t.mock.timers.tick(5_000);
-    await setImmediate();
-  }
-
-  const stopped = { ...host, streaming: false };
-  changeVoice(stopped, host);
-  await advanceMinutes(29);
-  changeVoice(host, stopped);
-  changeVoice(stopped, host);
-  await advanceMinutes(88);
-  assert.equal(recordReward.mock.callCount(), 0);
-
-  await advanceMinutes(129);
-  const rewards = recordReward.mock.calls.map(({ arguments: [userId, day, , points] }) => [userId, day, points]);
-  assert.deepEqual(rewards, [
-    [host.id, "2026-12-09", 100],
-    [host.id, "2026-12-10", 25],
-    [host.id, "2026-12-10", 25],
-  ]);
-  changeVoice(host, stopped);
-  await advanceMinutes(189);
-  assert.equal(recordReward.mock.callCount(), 3);
-  assert.equal(announcements.length, 5);
-  assert.equal(announcements[0], "`riya (Movie Host)` is live, click to watch: <#movie-channel>");
-  assert.equal(announcements[1], "`riya (Movie Host)` ended their stream after `29 min` and earned `0 pts`");
-  assert.match(announcements[2]!, /is live, click to watch: <#movie-channel>/);
-  assert.equal(announcements[3], "`riya (Movie Host)` earned 50 stream points");
-  assert.equal(announcements[4], "`riya (Movie Host)` ended their stream after `1 hr 40 min` and earned `100 pts`");
+  assert.equal(cappedPoints(75, 575), 25);
+  assert.equal(cappedPoints(25, 600), 0);
 });
 
-test("the end recap waits for a reward earned as the stream stops", async (t) => {
-  const start = Date.parse("2026-12-09T20:00:00Z");
-  t.mock.timers.enable({ apis: ["Date", "setInterval"], now: start });
-  const guild = { id: "guild", available: true };
-  const host = { id: "host", guild, channelId: "movie-channel", member: { user: { bot: false, username: "sam" }, nickname: null }, streaming: true };
-  const stopped = { ...host, streaming: false };
-  const client = Object.assign(new EventEmitter(), { isReady: () => true });
-  const announcements: string[] = [];
-  const credit = Promise.withResolvers<number>();
-  trackStreams(client as unknown as Client, {
-    guildId: guild.id,
-    channelIds: new Set([host.channelId]),
-    updateChannelId: undefined,
-    timezone: "UTC",
-    dayKey: (date) => date.toISOString().slice(0, 10),
-  }, { recordReward: () => credit.promise }, (content) => announcements.push(content));
+test("a continuous share carries progress across midnight and credits the milestone day", () => {
+  const start = Date.UTC(2026, 11, 6, 23, 40);
+  const days = scoreSession(start, start + 35 * minute, firstAwardMs, utcDay);
+  assert.deepEqual(days.map(({ day, points, duration }) => [day, points, duration / minute]),
+    [["2026-12-06", 0, 20], ["2026-12-07", 50, 15]]);
+  const exact = scoreSession(start, start + 20 * minute, firstAwardMs, utcDay);
+  assert.deepEqual(exact.map(({ points }) => points), [0, 25]);
+});
 
-  client.emit(Events.VoiceStateUpdate, stopped, host);
-  t.mock.timers.setTime(start + 60 * 60_000);
-  client.emit(Events.VoiceStateUpdate, host, stopped);
-  assert.equal(announcements.length, 1);
-  credit.resolve(25);
+const unused = async (): Promise<never> => { throw new Error("Unexpected stream session operation"); };
+const sessionStubs = { openSessions: async () => [], startSession: unused, pauseSessions: unused,
+  resumeSession: unused, reviewSession: unused, closeSession: unused };
+
+test("recovery resumes short known gaps, closes long gaps at cutoff and flags unknown ends", async (t) => {
+  const now = Date.UTC(2026, 11, 6, 12);
+  t.mock.timers.enable({ apis: ["Date"], now });
+  const guild = { id: "guild", available: true, shardId: 0, voiceStates: { cache: new Map() } };
+  const channels = new Set(["voice"]);
+  const client = Object.assign(new EventEmitter(), { guilds: { cache: new Map([[guild.id, guild]]) } });
+  const records: StreamSession[] = [];
+  for (const [id, gap] of [["short", 2], ["long", 8], ["unknown", 0], ["left", 2]] as const) {
+    records.push({ _id: id, guildId: guild.id, userId: id, voiceId: id, channelId: "voice",
+      startedAt: now - 55 * minute, status: "open", pausedAt: gap ? now - gap * minute : undefined });
+    if (id !== "left") guild.voiceStates.cache.set(id, { guild, id, sessionId: id, channelId: "voice",
+      streaming: true, member: { user: { username: id, bot: false } } });
+  }
+  const start = t.mock.fn(async (_session: StreamSession) => {});
+  const close = t.mock.fn(async (_id: string, _end: number) => 25);
+  const resume = t.mock.fn(async (_id: string) => {});
+  const review = t.mock.fn(async (_id: string) => {});
+  const announcements: string[] = [];
+  trackStreams(client as unknown as Client, { guildId: guild.id, channelIds: channels, timezone: "UTC",
+    updateChannelId: undefined, dayKey: utcDay }, { openSessions: async () => records, startSession: start,
+    closeSession: close, resumeSession: resume, reviewSession: review, pauseSessions: unused } as unknown as StreamStore,
+    (message) => announcements.push(message));
+  client.emit(Events.ClientReady);
   await setImmediate();
-  assert.equal(announcements.length, 3);
-  assert.equal(announcements[1], "`sam` earned 25 stream points");
-  assert.equal(announcements[2], "`sam` ended their stream after `1 hr` and earned `25 pts`");
+  assert.deepEqual(resume.mock.calls.map(c => c.arguments), [["short"]]);
+  assert.deepEqual(review.mock.calls.map(c => c.arguments), [["unknown"]]);
+  assert.deepEqual(close.mock.calls.map(c => c.arguments.slice(0, 2)), [["long", now - 8 * minute], ["left", now - 2 * minute]]);
+  assert.deepEqual(start.mock.calls.map(c => c.arguments[0].userId), ["long", "unknown"]);
+  const live = guild.voiceStates.cache.get("short");
+  client.emit(Events.VoiceStateUpdate, live, { ...live, streaming: false });
+  client.emit(Events.VoiceStateUpdate, live, { ...live, streaming: false });
+  await setImmediate();
+  assert.equal(close.mock.callCount(), 3);
+  assert.equal(announcements.length, 1);
+  assert.match(announcements[0]!, /55 min.*25 pts/);
 });
 
 test("weekly, monthly, and lifetime points include legacy and duration rewards", () => {
@@ -153,7 +136,7 @@ test("the weekly update recaps the completed local week and sends it only once",
     claimWeeklyRecap: async (week) => claimedWeeks.has(week) ? "posted" : "claimed",
     completeWeeklyRecap: async (week) => { claimedWeeks.add(week); },
     profile: async () => { throw new Error("Unexpected profile request"); },
-    recordReward: async () => { throw new Error("Unexpected reward write"); },
+    ...sessionStubs,
   };
 
   createStreamUpdates(client, config, store);
@@ -191,7 +174,7 @@ test("the default leaderboard shows all-time and monthly points across pages", a
     store: {
       leaderboard,
       profile: async () => { throw new Error("Unexpected profile request"); },
-      recordReward: async () => { throw new Error("Unexpected reward write"); },
+      ...sessionStubs,
       claimWeeklyRecap: async () => { throw new Error("Unexpected recap claim"); },
       completeWeeklyRecap: async () => { throw new Error("Unexpected recap write"); },
     },

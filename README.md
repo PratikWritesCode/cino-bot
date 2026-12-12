@@ -94,9 +94,11 @@ Set `STREAM_CHANNEL_IDS` to the movie voice channels in `ECONOMY_GUILD_ID`. Set 
 
 `/stream profile` and `/stream leaderboard` are registered as guild commands in `ECONOMY_GUILD_ID` only. Streaming points are stored per guild, and previously earned points count toward the totals.
 
-Start Discord Go Live in a configured channel. Solo streams qualify. Earn 100 points after 60 continuous minutes, then 25 points for every additional 15 continuous minutes, up to 600 points per member per day. Stopping the stream or leaving the channel resets progress toward the next reward. The bot measures time from Discord voice state updates. Each reward counts toward the day its time milestone is reached. Days, Monday week starts, and the first of the month use `STREAM_TIMEZONE`. If the bot restarts or loses its Discord connection, start a new stream once it reconnects.
+Start screen sharing in a configured channel. Solo streams qualify. On stream end, Cino sums the recorded time for the day. The first 20 minutes earn 25 points, followed by 25 points per additional 15 minutes, up to 600 points per member per day. Breaks earn no time. An uninterrupted stream carries its progress across local midnight, and each milestone counts toward the day it was reached in `STREAM_TIMEZONE`.
 
-Set `STREAM_UPDATE_CHANNEL_ID` to a text channel in `ECONOMY_GUILD_ID` to enable announcements. Give the bot **View Channel** and **Send Messages** in that channel. It posts when a tracked stream starts, when it earns its first points, and when it ends. The end recap includes the total points credited for that stream. The weekly recap highlights up to three hosts from the most recently completed Monday–Sunday week in `STREAM_TIMEZONE` and skips weeks with no points.
+MongoDB stores session timestamps in `stream_sessions` and finalizes session points and day totals in one transaction on close. On reconnect or restart, Cino checks active shares. A matching channel and voice session can bridge a known outage of up to five minutes. Otherwise, it closes at the recorded disconnect time when available. An open session with an unknown cutoff is retained with status `review`, and any current share starts tracking automatically.
+
+Set `STREAM_UPDATE_CHANNEL_ID` to a text channel in `ECONOMY_GUILD_ID` to enable announcements. Give the bot **View Channel** and **Send Messages** in that channel. It posts the live announcement and a recap showing the points credited when the stream ends. The weekly recap highlights up to three hosts from the most recently completed Monday–Sunday week and skips weeks with no points.
 
 ## Development
 

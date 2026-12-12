@@ -55,6 +55,8 @@ export function createStreamUpdates(client: Client, config: StreamingConfig, sto
       const claim = await store.claimWeeklyRecap(sunday, now);
       if (claim === "pending") return;
       if (claim === "claimed") {
+        // A stream crossing the weekly boundary can still credit the previous week on close.
+        if ((await store.openSessions()).some((stream) => dayKey(new Date(stream.startedAt)) <= sunday)) return;
         const leaders = (await store.leaderboard(sunday, "weekly")).slice(0, 3);
         if (leaders.length) {
           const rows = await Promise.all(leaders.map(async ({ userId, weekly }, index) =>

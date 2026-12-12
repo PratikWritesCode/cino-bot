@@ -1,5 +1,5 @@
 import { MongoServerError, type MongoClient } from "mongodb";
-import { streamReward } from "./config.js";
+import { cappedPoints, firstAwardMs, scoreSession } from "./session-score.js";
 
 interface StreamDay {
   _id: string;
@@ -8,8 +8,23 @@ interface StreamDay {
   day: string;
   streams?: string[];
   durationPoints?: number;
-  rewardIds?: string[];
-  rewardCredits?: { id: string; points: number }[];
+  streamedMs?: number;
+  firstStart?: number;
+  untilNext?: number;
+}
+
+export interface StreamSession {
+  _id: string;
+  guildId: string;
+  userId: string;
+  channelId: string;
+  voiceId: string | null;
+  startedAt: number;
+  status: "open" | "closed" | "review";
+  pausedAt?: number;
+  endedAt?: number;
+  durationMs?: number;
+  points?: number;
 }
 
 interface WeeklyRecap {
@@ -51,38 +66,40 @@ export async function createStreamStore(client: MongoClient, guildId: string) {
   const db = client.db("film_cord");
   const streamDays = db.collection<StreamDay>("stream_days");
   const weeklyRecaps = db.collection<WeeklyRecap>("stream_weekly_recaps");
+  const sessions = db.collection<StreamSession>("stream_sessions");
+  await sessions.createIndex({ guildId: 1, userId: 1 }, { unique: true, partialFilterExpression: { status: "open" } });
+  await sessions.createIndex({ guildId: 1, status: 1, startedAt: 1 });
   await streamDays.createIndex({ guildId: 1, userId: 1, day: 1 });
 
   return {
-    async recordReward(userId: string, day: string, rewardId: string, points: number) {
-      const filter = { _id: `${guildId}:${userId}:${day}` };
-      const rewardIds = { $ifNull: ["$rewardIds", []] };
-      const rewardCredits = { $ifNull: ["$rewardCredits", []] };
-      const remaining = { $subtract: [streamReward.dailyPointLimit, { $add: [legacyPoints, durationPoints] }] };
-      const canReward = { $and: [{ $gt: [remaining, 0] }, { $not: [{ $in: [rewardId, rewardIds] }] }] };
-      const creditedPoints = { $min: [points, remaining] };
-      const update = [{
-        $set: {
-          guildId,
-          userId,
-          day,
-          durationPoints: { $cond: [canReward, { $add: [durationPoints, creditedPoints] }, durationPoints] },
-          rewardIds: { $cond: [canReward, { $concatArrays: [rewardIds, [rewardId]] }, rewardIds] },
-          rewardCredits: {
-            $cond: [canReward, { $concatArrays: [rewardCredits, [{ id: rewardId, points: creditedPoints }]] }, rewardCredits],
-          },
-        },
-      }];
-      const options = { returnDocument: "after", projection: { rewardCredits: 1 } } as const;
-      let updated;
-      try {
-        updated = await streamDays.findOneAndUpdate(filter, update, { ...options, upsert: true });
-      } catch (error) {
-        if (!(error instanceof MongoServerError) || error.code !== 11000) throw error;
-        // Another write created the day first. Recheck the cap and ID on that row.
-        updated = await streamDays.findOneAndUpdate(filter, update, options);
-      }
-      return updated?.rewardCredits?.find((reward) => reward.id === rewardId)?.points ?? 0;
+    openSessions: () => sessions.find({ guildId, status: "open" }).toArray(),
+    startSession: (stream: StreamSession) => sessions.updateOne({ _id: stream._id }, { $setOnInsert: stream }, { upsert: true }),
+    pauseSessions: (now: number) => sessions.updateMany({ guildId, status: "open", pausedAt: { $exists: false } }, { $set: { pausedAt: now } }),
+    resumeSession: (id: string) => sessions.updateOne({ guildId, _id: id, status: "open" }, { $unset: { pausedAt: "" } }),
+    reviewSession: (id: string) => sessions.updateOne({ guildId, _id: id, status: "open" }, { $set: { status: "review" } }),
+    async closeSession(id: string, endedAt: number, dayKey: (date: Date) => string) {
+      return client.withSession((session) => session.withTransaction(async () => {
+        const stream = await sessions.findOne({ guildId, _id: id }, { session });
+        if (!stream || stream.status !== "open") return stream?.points ?? 0;
+        const userId = stream.userId;
+        const firstDay = dayKey(new Date(stream.startedAt));
+        const previous = await streamDays.findOne({ _id: `${guildId}:${userId}:${firstDay}` }, { session });
+        let credited = 0;
+        for (const part of scoreSession(stream.startedAt, endedAt, previous?.untilNext ?? firstAwardMs, dayKey)) {
+          const _id = `${guildId}:${userId}:${part.day}`;
+          const row = part.day === firstDay ? previous : await streamDays.findOne({ _id }, { session });
+          const existing = (row?.streams?.length ?? 0) * legacyPointsPerStream + (row?.durationPoints ?? 0);
+          const points = cappedPoints(part.points, existing);
+          await streamDays.updateOne({ _id }, {
+            $set: { guildId, userId, day: part.day, untilNext: part.untilNext },
+            $min: { firstStart: part.start }, $inc: { streamedMs: part.duration, durationPoints: points },
+          }, { session, upsert: true });
+          credited += points;
+        }
+        await sessions.updateOne({ _id: id }, { $set: { status: "closed", endedAt,
+          durationMs: Math.max(0, endedAt - stream.startedAt), points: credited } }, { session });
+        return credited;
+      }));
     },
 
     async claimWeeklyRecap(weekEnd: string, now: Date) {

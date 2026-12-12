@@ -1,7 +1,7 @@
 import { optionalEnv, requireEnv } from "../../config/env.js";
 
 export const streamReward = {
-  minimumMinutes: 60,
+  minimumMinutes: 20,
   intervalMinutes: 15,
   intervalPoints: 25,
   dailyPointLimit: 600,

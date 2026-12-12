@@ -51,7 +51,18 @@ const client = new Client({
 if (services.streaming) {
   const { streaming } = services;
   const announce = createStreamUpdates(client, streaming, streaming.store);
-  trackStreams(client, streaming, streaming.store, announce);
+  const stopTracking = trackStreams(client, streaming, streaming.store, announce);
+  let shuttingDown = false;
+  const shutdown = async () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    await stopTracking();
+    await client.destroy();
+    await mongoClient?.close();
+    process.exit(0);
+  };
+  process.once("SIGTERM", shutdown);
+  process.once("SIGINT", shutdown);
 }
 
 client.once(Events.ClientReady, (readyClient) => {
