@@ -119,7 +119,7 @@ test("the organizer previews, publishes and can retry the announcement without d
   assert.equal(event?.scheduledStartTime.toISOString(), "2026-12-13T18:00:00.000Z");
   assert.match(event?.description ?? "", /letterboxd\.com/);
   assert.equal(send.mock.calls[1]?.arguments[0].nonce, eventId);
-  assert.equal(send.mock.calls[1]?.arguments[0].content, undefined);
+  assert.equal(send.mock.calls[1]?.arguments[0].content, "https://discord.com/events/100/800");
   assert.deepEqual(send.mock.calls[1]?.arguments[0].allowedMentions, { parse: [] });
 
   const detailsReply = t.mock.fn(async (_message: unknown) => {});
