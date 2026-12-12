@@ -65,6 +65,7 @@ export interface EntertainmentServices {
 }
 
 export interface TitleDiscovery {
+  searchMovieSuggestions(query: string): Promise<TitleSummary[]>;
   searchCandidates(query: string): Promise<TitleSummary[]>;
   getTitleSummary(mediaType: MediaType, id: number): Promise<TitleSummary>;
   getTitleDetails(mediaType: MediaType, id: number): Promise<TitleResult | null>;

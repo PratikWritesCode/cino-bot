@@ -1,4 +1,4 @@
-import type { Interaction } from "discord.js";
+import { MessageFlags, type Interaction } from "discord.js";
 import { embedMessage } from "../helpers/create-embed.js";
 import { handleShiftGameButton, shiftGamePrefix } from "../modules/economy/commands/shift-game.js";
 import { handleShopPurchase, shopPurchasePrefix } from "../modules/economy/commands/shop.js";
@@ -8,6 +8,8 @@ import { handleTrendingPage, handleTrendingPicker, trendingPrefix } from "../mod
 import { TitleServiceUnavailableError } from "../modules/entertainment/services/title-search.js";
 import { helpMenuId } from "../modules/help/help-button.js";
 import { handleHelpInteraction } from "../modules/help/index.js";
+import { autocompleteMovieNight, handleMovieNightButton, movieNightCommand } from "../modules/movie-night/command.js";
+import { movieNightPrefix } from "../modules/movie-night/messages.js";
 import { handleStreamLeaderboardPage, streamCommand, streamLeaderboardPrefix } from "../modules/streaming/stream-command.js";
 import { watchlistPrefix } from "../modules/watchlist/components.js";
 import { handleWatchlistInteraction } from "../modules/watchlist/interactions.js";
@@ -19,6 +21,7 @@ export async function handleInteraction(
 ): Promise<void> {
   if (interaction.isAutocomplete()) {
     if (interaction.commandName === "recommend") await autocompleteRecommendationGenre(interaction);
+    if (interaction.commandName === movieNightCommand.data.name) await autocompleteMovieNight(interaction, services.movieNight);
     return;
   }
   if (!interaction.isButton() && !interaction.isStringSelectMenu() && !interaction.isChatInputCommand()) {
@@ -39,6 +42,8 @@ export async function handleInteraction(
         }
       } else if (interaction.isButton() && interaction.customId.startsWith(streamLeaderboardPrefix)) {
         await handleStreamLeaderboardPage(interaction, services.streaming);
+      } else if (interaction.isButton() && interaction.customId.startsWith(movieNightPrefix)) {
+        await handleMovieNightButton(interaction, services.movieNight);
       } else if (interaction.isButton() && interaction.customId.startsWith(shiftGamePrefix)) {
         await handleShiftGameButton(interaction);
       } else if (interaction.isButton() && interaction.customId.startsWith(shopPurchasePrefix)) {
@@ -61,6 +66,16 @@ export async function handleInteraction(
       return;
     }
 
+    const movieNight = services.movieNight;
+    if (interaction.commandName === movieNightCommand.data.name) {
+      if (movieNight && movieNight.guildId === interaction.guildId) {
+        await movieNightCommand.execute(interaction, movieNight);
+      } else {
+        await interaction.reply({ content: "Movie nights are not configured in this server.", flags: MessageFlags.Ephemeral });
+      }
+      return;
+    }
+
     const economy = services.economy;
     if (economy && interaction.guildId) {
       const economyCommand = economyCommands.find(({ data }) => data.name === interaction.commandName);
@@ -78,7 +93,9 @@ export async function handleInteraction(
       ? embedMessage("⚠️ TMDB unavailable", "Title lookups are temporarily unavailable. Try again in a moment.")
       : embedMessage("⚠️ Request incomplete", "Cino Bot couldn’t complete that request. Try again in a moment.");
     if (interaction.replied) {
-      await interaction.followUp(reply);
+      const isMovieNight = interaction.isChatInputCommand() && interaction.commandName === movieNightCommand.data.name
+        || interaction.isButton() && interaction.customId.startsWith(movieNightPrefix);
+      await interaction.followUp(isMovieNight ? { ...reply, flags: MessageFlags.Ephemeral } : reply);
     } else if (interaction.deferred) {
       await interaction.editReply({ ...reply, content: null });
     } else {

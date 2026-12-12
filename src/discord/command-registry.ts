@@ -3,6 +3,7 @@ import { economyCommands, economyCurrencyName, getEconomyCurrencyEmoji, type Eco
 import { entertainmentCommands, type EntertainmentServices } from "../modules/entertainment/index.js";
 import { generalCommands } from "../modules/general/index.js";
 import { createHelpCommand, type HelpSections } from "../modules/help/index.js";
+import { movieNightCommand, type MovieNightServices } from "../modules/movie-night/command.js";
 import { streamCommand, type StreamingServices } from "../modules/streaming/stream-command.js";
 import { watchlistCommands } from "../modules/watchlist/commands.js";
 import type { WatchlistServices } from "../modules/watchlist/watchlist.js";
@@ -11,6 +12,7 @@ import type { Command } from "./command.js";
 export type CommandServices = EntertainmentServices & WatchlistServices & {
   economy?: EconomyServices;
   streaming?: StreamingServices;
+  movieNight?: MovieNightServices;
 };
 
 const general = [createHelpCommand(getHelpSections), ...generalCommands];
@@ -24,7 +26,7 @@ export const commands: readonly Command<CommandServices>[] = [
 export const commandsByName = new Map(commands.map((command) => [command.data.name, command]));
 
 export async function getHelpSections(
-  { economy, streaming }: Pick<CommandServices, "economy" | "streaming">,
+  { economy, streaming, movieNight }: Pick<CommandServices, "economy" | "streaming" | "movieNight">,
   interaction: BaseInteraction,
 ): Promise<HelpSections> {
   return [
@@ -53,6 +55,10 @@ export async function getHelpSections(
       description: "Earn points for time spent hosting movie streams.",
       commands: [streamCommand],
       compactSubcommands: true,
+    }] : []),
+    ...(movieNight && movieNight.guildId === interaction.guildId ? [{
+      id: "movie-night", title: "Movie nights", emoji: "🎬", description: "Browse or schedule server movie nights.",
+      commands: [movieNightCommand], compactSubcommands: true,
     }] : []),
   ];
 }

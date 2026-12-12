@@ -9,6 +9,8 @@ type Variable =
   | "STREAM_CHANNEL_IDS"
   | "STREAM_UPDATE_CHANNEL_ID"
   | "STREAM_TIMEZONE"
+  | "MOVIE_NIGHT_CHANNEL_ID"
+  | "MOVIE_NIGHT_MANAGER_ROLE_ID"
   | "MONGODB_URI";
 
 const testBot = process.argv.includes("--test-bot", 2);

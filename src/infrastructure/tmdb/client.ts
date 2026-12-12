@@ -132,10 +132,10 @@ function titleResult(summary: TitleSummary, result: SearchResult, details: TmdbD
 }
 
 export function createTmdbClient(token: string): EntertainmentServices & TitleDiscovery {
-  async function request(path: string, parameters: Record<string, string>, operation: string, allowMissing = false): Promise<unknown> {
+  async function request(path: string, parameters: Record<string, string>, operation: string, allowMissing = false, timeoutMs = 5000): Promise<unknown> {
     const url = new URL(`https://api.themoviedb.org/3/${path}`);
     url.search = new URLSearchParams({ language: "en-US", ...parameters }).toString();
-    const signal = AbortSignal.timeout(5000);
+    const signal = AbortSignal.timeout(timeoutMs);
     const headers = { Authorization: `Bearer ${token}`, Accept: "application/json" };
 
     for (let attempt = 1; ; attempt++) {
@@ -185,11 +185,11 @@ export function createTmdbClient(token: string): EntertainmentServices & TitleDi
     return response;
   }
 
-  async function search(mediaType: MediaType | "multi", query: string, page = 1): Promise<SearchPage> {
+  async function search(mediaType: MediaType | "multi", query: string, page = 1, timeoutMs?: number): Promise<SearchPage> {
     const operation = `TMDB ${mediaType} search`;
     const body = await request(`search/${mediaType}`, {
       query, include_adult: "false", page: page.toString(),
-    }, operation) as SearchPage | null;
+    }, operation, false, timeoutMs) as SearchPage | null;
     if (!Array.isArray(body?.results)) {
       throw new Error(`${operation} returned an invalid results list.`);
     }
@@ -217,6 +217,14 @@ export function createTmdbClient(token: string): EntertainmentServices & TitleDi
 
   return {
     searchTitle,
+    async searchMovieSuggestions(query) {
+      // Leave time for the Discord autocomplete callback after the TMDB request.
+      const { results } = await search("movie", query, 1, 1800);
+      return results.flatMap((result) => {
+        const title = result && summarizeTitle(result, "movie");
+        return title ? [title] : [];
+      });
+    },
     async getTrendingTitles(mediaType, period) {
       const operation = `TMDB trending ${mediaType}`;
       const body = await request(`trending/${mediaType}/${period}`, {}, operation) as SearchPage | null;

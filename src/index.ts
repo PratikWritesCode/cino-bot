@@ -5,6 +5,9 @@ import { connectMongoDatabase } from "./infrastructure/database/mongo-client.js"
 import { findLetterboxdUrl } from "./infrastructure/letterboxd/client.js";
 import { createTmdbClient } from "./infrastructure/tmdb/client.js";
 import { createMongoWalletStore } from "./modules/economy/index.js";
+import { readMovieNightConfig } from "./modules/movie-night/config.js";
+import { trackMovieNightLifecycle } from "./modules/movie-night/lifecycle.js";
+import { createMovieNightStore } from "./modules/movie-night/store.js";
 import { readStreamingConfig } from "./modules/streaming/config.js";
 import { createStreamStore } from "./modules/streaming/stream-store.js";
 import { createStreamUpdates } from "./modules/streaming/stream-updates.js";
@@ -13,8 +16,9 @@ import { createMongoWatchlistStore } from "./modules/watchlist/mongo-watchlist-s
 
 const token = requireEnv("DISCORD_TOKEN");
 const streamingConfig = readStreamingConfig();
+const movieNightConfig = readMovieNightConfig();
 const tmdb = createTmdbClient(requireEnv("TMDB_READ_ACCESS_TOKEN"));
-const mongoUri = streamingConfig ? requireEnv("MONGODB_URI") : optionalEnv("MONGODB_URI");
+const mongoUri = streamingConfig || movieNightConfig ? requireEnv("MONGODB_URI") : optionalEnv("MONGODB_URI");
 const mongoClient = mongoUri ? await connectMongoDatabase(mongoUri) : undefined;
 
 if (mongoClient) {
@@ -33,6 +37,9 @@ const services = {
   findLetterboxdUrl,
   watchlistStore,
   economy: mongoClient ? { wallets: await createMongoWalletStore(mongoClient) } : undefined,
+  movieNight: movieNightConfig && mongoClient
+    ? { ...movieNightConfig, ...tmdb, findLetterboxdUrl, store: await createMovieNightStore(mongoClient) }
+    : undefined,
   streaming: streamingConfig && mongoClient
     ? { ...streamingConfig, store: await createStreamStore(mongoClient, streamingConfig.guildId) }
     : undefined,
@@ -42,11 +49,16 @@ const client = new Client({
     GatewayIntentBits.Guilds,
     GatewayIntentBits.GuildExpressions,
     ...(services.streaming ? [GatewayIntentBits.GuildVoiceStates] : []),
+    ...(services.movieNight ? [GatewayIntentBits.GuildScheduledEvents] : []),
   ],
   presence: {
     activities: [{ type: ActivityType.Watching, name: "Film Cord" }],
   },
 });
+
+if (services.movieNight) {
+  trackMovieNightLifecycle(client, services.movieNight.guildId, services.movieNight.store);
+}
 
 if (services.streaming) {
   const { streaming } = services;

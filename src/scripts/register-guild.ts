@@ -1,0 +1,25 @@
+import { REST, Routes } from "discord.js";
+import { optionalEnv, requireEnv } from "../config/env.js";
+import { movieNightCommand } from "../modules/movie-night/command.js";
+import { readMovieNightConfig } from "../modules/movie-night/config.js";
+import { readStreamingConfig } from "../modules/streaming/config.js";
+import { streamCommand } from "../modules/streaming/stream-command.js";
+
+const movieNightOnly = process.argv.includes("--movienight", 2);
+const guildId = movieNightOnly ? requireEnv("ECONOMY_GUILD_ID") : optionalEnv("ECONOMY_GUILD_ID");
+const commands = movieNightOnly ? [movieNightCommand] : [
+  ...(readStreamingConfig() ? [streamCommand] : []),
+  ...(readMovieNightConfig() ? [movieNightCommand] : []),
+];
+
+if (guildId && commands.length) {
+  requireEnv("MONGODB_URI");
+  const applicationId = requireEnv("DISCORD_APPLICATION_ID");
+  const rest = new REST({ version: "10" }).setToken(requireEnv("DISCORD_TOKEN"));
+  for (const command of commands) {
+    await rest.post(Routes.applicationGuildCommands(applicationId, guildId), { body: command.data.toJSON() });
+    console.log(`Registered /${command.data.name} in guild ${guildId}.`);
+  }
+} else {
+  console.log("No guild commands are configured.");
+}

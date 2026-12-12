@@ -90,7 +90,7 @@ Net worth is your wallet balance plus the purchase value of your owned gear and 
 
 ## Enable movie hosting rewards
 
-Set `STREAM_CHANNEL_IDS` to the movie voice channels in `ECONOMY_GUILD_ID`. Set `STREAM_TIMEZONE` to the server's preferred timezone, such as `Asia/Kolkata`. Run the matching economy registration script and restart the bot.
+Set `STREAM_CHANNEL_IDS` to the movie voice channels in `ECONOMY_GUILD_ID`. Set `STREAM_TIMEZONE` to the server's preferred timezone, such as `Asia/Kolkata`. Run the matching guild registration script and restart the bot.
 
 `/stream profile` and `/stream leaderboard` are registered as guild commands in `ECONOMY_GUILD_ID` only. Streaming points are stored per guild, and previously earned points count toward the totals.
 
@@ -100,13 +100,24 @@ MongoDB stores session timestamps in `stream_sessions` and finalizes session poi
 
 Set `STREAM_UPDATE_CHANNEL_ID` to a text channel in `ECONOMY_GUILD_ID` to enable announcements. Give the bot **View Channel** and **Send Messages** in that channel. It posts the live announcement and a recap showing the points credited when the stream ends. The weekly recap highlights up to three hosts from the most recently completed Monday–Sunday week and skips weeks with no points.
 
+## Schedule movie nights
+
+Set `MOVIE_NIGHT_CHANNEL_ID` to the schedule text channel in `ECONOMY_GUILD_ID`. Set `MOVIE_NIGHT_MANAGER_ROLE_ID` to the Events Team role to enable scheduling and deletion. Members can browse history with just the channel configured. The feature uses `MONGODB_URI`. Run the matching guild registration command to register `/movienight` in that server.
+
+- `/movienight schedule` lets the Events Team select one or two movies, a date, time, timezone, voice channel, and optional streamer. **Create & Post** publishes the preview as a Discord event and an announcement. Members can open **About the Movie** for a private reply with details and links.
+- `/movienight upcoming` and `/movienight past` let any member browse the events Cino created. The history labels cancellations.
+- `/movienight delete` lets the Events Team cancel an upcoming event after confirmation. Cino updates the announcement and keeps the record in MongoDB.
+
+Cino needs **View Channel**, **Send Messages**, and **Embed Links** in the schedule channel, plus **Create Events**, **View Channel**, and **Connect** in each hosting voice channel. Staff can ping the Movie Night role manually. Staff who start or manage bot-created events directly in Discord need **Manage Events** in the hosting channel.
+
 ## Development
 
 | Action | Test bot (`.env.test`) | Production bot (`.env` or deployment environment) |
 | --- | --- | --- |
 | Run the bot | `npm run dev` | `npm run build`, then `npm start` |
 | Register global commands | `npm run register:global` | `npm run register:global:prod` |
-| Register global commands and `/stream` in the configured hosting server | `npm run register:economy` | `npm run register:economy:prod` |
+| Register configured guild commands | `npm run register-guild` | `npm run register-guild:prod` |
+| Register only `/movienight` in the configured guild | `npm run register-guild -- --movienight` | `npm run register-guild:prod -- --movienight` |
 
 Test bot commands read settings exclusively from `.env.test`. Run `npm run typecheck` to check TypeScript and `npm test` to check loot, inventory, and streaming rewards. Rerun the matching registration script when a slash command definition changes. Global registration replaces the selected application's global command list.
 

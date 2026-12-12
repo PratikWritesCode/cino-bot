@@ -13,9 +13,9 @@
     "test": "node --import tsx --test test/*.test.ts",
     "start": "node --env-file-if-exists=.env dist/index.js",
     "register:global": "node --import tsx src/scripts/register-commands.ts --test-bot",
-    "register:economy": "node --import tsx src/scripts/register-economy.ts --test-bot",
+    "register-guild": "node --import tsx src/scripts/register-guild.ts --test-bot",
     "register:global:prod": "node --env-file-if-exists=.env --import tsx src/scripts/register-commands.ts",
-    "register:economy:prod": "node --env-file-if-exists=.env --import tsx src/scripts/register-economy.ts"
+    "register-guild:prod": "node --env-file-if-exists=.env --import tsx src/scripts/register-guild.ts"
   },
   "dependencies": {
     "discord.js": "^14.28.1",
