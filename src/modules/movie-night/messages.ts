@@ -39,7 +39,7 @@ export function movieNightAnnouncement(event: MovieNight, cancelled = false) {
   const poster = event.films[0]?.posterUrl;
   if (poster) embed.setThumbnail(poster);
   return {
-    content: !cancelled && event.discordEventId ? movieNightEventUrl(event.guildId, event.discordEventId) : null,
+    content: !cancelled && event.discordEventId ? movieNightEventUrl(event.guildId, event.discordEventId) : undefined,
     embeds: [embed], components: [],
   };
 }
