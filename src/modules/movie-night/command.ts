@@ -82,7 +82,7 @@ export const movieNightCommand: Command<MovieNightServices> = {
 };
 
 async function listEvents(interaction: ChatInputCommandInteraction, services: MovieNightServices, period: "upcoming" | "past") {
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  await interaction.deferReply();
   const page = interaction.options.getInteger("page") ?? 1;
   const events = await services.store.list(services.guildId, period, page);
   const rows = events.slice(0, movieNightsPerPage).map((event) => {
