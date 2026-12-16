@@ -4,6 +4,8 @@ import { handleInteraction } from "./discord/interaction-create.js";
 import { connectMongoDatabase } from "./infrastructure/database/mongo-client.js";
 import { findLetterboxdUrl } from "./infrastructure/letterboxd/client.js";
 import { createTmdbClient } from "./infrastructure/tmdb/client.js";
+import { colorStore } from "./modules/role-colors/store.js";
+import { seedThemes } from "./modules/role-colors/seed.js";
 import { createMongoWalletStore } from "./modules/economy/index.js";
 import { readMovieNightConfig } from "./modules/movie-night/config.js";
 import { trackMovieNightLifecycle } from "./modules/movie-night/lifecycle.js";
@@ -32,7 +34,11 @@ const watchlistStore = mongoClient
     })
   : undefined;
 
+const colorGuild = optionalEnv("ECONOMY_GUILD_ID");
 const services = {
+  roleColors: colorGuild && mongoClient
+    ? colorStore(mongoClient, colorGuild)
+    : undefined,
   ...tmdb,
   findLetterboxdUrl,
   watchlistStore,
@@ -55,6 +61,12 @@ const client = new Client({
     activities: [{ type: ActivityType.Watching, name: "Film Cord" }],
   },
 });
+
+if (services.roleColors) {
+  await seedThemes(services.roleColors, true).catch(() => {
+    console.warn("Could not initialize role themes. Run npm run seed:role-themes to retry.");
+  });
+}
 
 if (services.movieNight) {
   trackMovieNightLifecycle(client, services.movieNight.guildId, services.movieNight.store);

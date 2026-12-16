@@ -16,7 +16,8 @@
     "register-guild": "node --import tsx src/scripts/register-guild.ts --test-bot",
     "register:global:prod": "node --env-file-if-exists=.env --import tsx src/scripts/register-commands.ts",
     "register-guild:prod": "node --env-file-if-exists=.env --import tsx src/scripts/register-guild.ts",
-    "snapshot:role-colors": "node --env-file-if-exists=.env --import tsx src/scripts/snapshot-role-colors.ts"
+    "snapshot:role-colors": "node --env-file-if-exists=.env --import tsx src/scripts/snapshot-role-colors.ts",
+    "seed:role-themes": "node --env-file-if-exists=.env --import tsx src/scripts/seed-role-themes.ts"
   },
   "dependencies": {
     "discord.js": "^14.28.1",

@@ -110,6 +110,16 @@ Set `MOVIE_NIGHT_CHANNEL_ID` to the schedule text channel in `ECONOMY_GUILD_ID`.
 
 Cino needs **View Channel**, **Send Messages**, and **Embed Links** in the schedule channel, plus **Create Events**, **View Channel**, and **Connect** in each hosting voice channel. Staff can ping the Movie Night role manually. Staff who start or manage bot-created events directly in Discord need **Manage Events** in the hosting channel.
 
+## Role colors
+
+Run `npm run snapshot:role-colors` before changing colors. This saves the original single colors in `film_cord.role_color_roles`. Repeating the snapshot preserves existing defaults.
+
+Run `npm run register-guild:prod` and restart the rebuilt bot. When the guild has no themes and its snapshot matches the 22 Film Cord roles, startup imports Christmas, Neon Noir and Golden Hour into `film_cord.role_color_themes`. Run `npm run seed:role-themes` to insert any missing presets without replacing edits. The [palette preview](docs/role-colors.html) shows the original presets.
+
+Administrators can use `/colortheme` to apply a theme or restore Default from the snapshot. To add a theme, duplicate a theme document in Atlas with a new `_id`, keep its `guildId` and give it a unique lowercase `key` (letters, digits, underscores or hyphens, up to 100 characters) and display `name` (up to 100 characters). Reserve `default` for the snapshot. Set `type` to `gradient` or `single`. In `colors`, map each saved role ID to two hex colors like `["#fff4cd", "#ff394f"]` for a gradient or one like `["#fff4cd"]` for a single color. Avoid `#000000`, which clears the role color. Changes appear on the next lookup. Reapply the theme to update Discord.
+
+Gradients require Enhanced Role Colors. Cino needs Manage Roles and a role above every role it changes, including Owner. The command checks the saved defaults and permissions before editing. If Discord interrupts the update, retry to finish or choose Default to restore the snapshot.
+
 ## Development
 
 | Action | Test bot (`.env.test`) | Production bot (`.env` or deployment environment) |

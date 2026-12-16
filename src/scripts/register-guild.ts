@@ -4,10 +4,12 @@ import { movieNightCommand } from "../modules/movie-night/command.js";
 import { readMovieNightConfig } from "../modules/movie-night/config.js";
 import { readStreamingConfig } from "../modules/streaming/config.js";
 import { streamCommand } from "../modules/streaming/stream-command.js";
+import { colorThemeCommand } from "../modules/role-colors/command.js";
 
 const movieNightOnly = process.argv.includes("--movienight", 2);
 const guildId = movieNightOnly ? requireEnv("ECONOMY_GUILD_ID") : optionalEnv("ECONOMY_GUILD_ID");
 const commands = movieNightOnly ? [movieNightCommand] : [
+  ...(guildId && optionalEnv("MONGODB_URI") ? [colorThemeCommand] : []),
   ...(readStreamingConfig() ? [streamCommand] : []),
   ...(readMovieNightConfig() ? [movieNightCommand] : []),
 ];

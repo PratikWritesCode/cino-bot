@@ -1,4 +1,5 @@
 import { MessageFlags, type Interaction } from "discord.js";
+import { autocompleteTheme, colorThemeCommand } from "../modules/role-colors/command.js";
 import { embedMessage } from "../helpers/create-embed.js";
 import { handleShiftGameButton, shiftGamePrefix } from "../modules/economy/commands/shift-game.js";
 import { handleShopPurchase, shopPurchasePrefix } from "../modules/economy/commands/shop.js";
@@ -20,6 +21,7 @@ export async function handleInteraction(
   services: CommandServices,
 ): Promise<void> {
   if (interaction.isAutocomplete()) {
+    if (interaction.commandName === colorThemeCommand.data.name) await autocompleteTheme(interaction, services.roleColors);
     if (interaction.commandName === "recommend") await autocompleteRecommendationGenre(interaction);
     if (interaction.commandName === movieNightCommand.data.name) await autocompleteMovieNight(interaction, services.movieNight);
     return;
@@ -54,6 +56,10 @@ export async function handleInteraction(
       return;
     }
 
+    if (interaction.commandName === colorThemeCommand.data.name) {
+      await colorThemeCommand.execute(interaction, services.roleColors);
+      return;
+    }
     const command = commandsByName.get(interaction.commandName);
     if (command) {
       await command.execute(interaction, services);

@@ -8,8 +8,10 @@ import { streamCommand, type StreamingServices } from "../modules/streaming/stre
 import { watchlistCommands } from "../modules/watchlist/commands.js";
 import type { WatchlistServices } from "../modules/watchlist/watchlist.js";
 import type { Command } from "./command.js";
+import type { ColorServices } from "../modules/role-colors/store.js";
 
 export type CommandServices = EntertainmentServices & WatchlistServices & {
+  roleColors?: ColorServices;
   economy?: EconomyServices;
   streaming?: StreamingServices;
   movieNight?: MovieNightServices;
