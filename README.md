@@ -25,6 +25,7 @@ Cino Bot is a TypeScript Discord bot for movie and TV lookups, trailers, regiona
 | --- | --- |
 | `/help` | Browse commands by category or use `command:recommend` for a specific command. The **Help** button on `/ping` opens the guide. |
 | `/ping` | Check that the bot is online. |
+| `/serverinfo` | Show public server details and counts. The configured guild shows the theme matching its current role colors. Other servers show N/A. |
 | `/movie title:Arrival` | Show movie details, cast, a trailer, and watch listings when available. |
 | `/tv title:Severance` | Show series details, cast, a trailer, and watch listings when available. |
 | `/trending` | Browse this week's top 20 trending movies on TMDB, 10 per page. Use `type:tv` for TV shows or `period:today` for daily rankings. Pick a title from the dropdown to open its details. |
@@ -111,6 +112,12 @@ Set `MOVIE_NIGHT_CHANNEL_ID` to the schedule text channel in `ECONOMY_GUILD_ID`.
 Cino needs **View Channel**, **Send Messages**, and **Embed Links** in the schedule channel, plus **Create Events**, **View Channel**, and **Connect** in each hosting voice channel. Staff can ping the Movie Night role manually. Staff who start or manage bot-created events directly in Discord need **Manage Events** in the hosting channel.
 
 ## Role colors
+
+Edit `src/modules/role-colors/palettes.ts` and run `npm run sync:role-themes` to sync all presets to the production guild in `.env`. Each preset uses either one color per role or two for gradients. Sync replaces the colors and type for matching keys, including manual Atlas color edits, and creates missing presets. It preserves saved defaults, custom names and database-only themes.
+
+To sync just one preset, run `npm run sync:role-themes -- christmas` (also available as `npm run update:christmas`), or substitute `neon` or `golden`. Reapply the theme in Discord with `/colortheme` to change live colors.
+
+The administrator command `/colortheme` replies publicly. Register `/serverinfo` globally with `npm run register:global:prod`. If the configured server's role colors only partially match a theme, the embed shows **Custom or mixed**.
 
 Run `npm run snapshot:role-colors` before changing colors. This saves the original single colors in `film_cord.role_color_roles`. Repeating the snapshot preserves existing defaults.
 

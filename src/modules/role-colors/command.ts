@@ -1,7 +1,7 @@
-import { GuildFeature, MessageFlags, PermissionFlagsBits, SlashCommandBuilder, type Guild, type Role, type RoleColors } from "discord.js";
+import { GuildFeature, PermissionFlagsBits, SlashCommandBuilder, type Guild, type Role, type RoleColors } from "discord.js";
 import type { AutocompleteInteraction } from "discord.js";
 import type { Command } from "../../discord/command.js";
-import type { ColorServices } from "./store.js";
+import type { ColorServices, ColorTheme } from "./store.js";
 
 export async function autocompleteTheme(interaction: AutocompleteInteraction, services?: ColorServices) {
   if (!services || interaction.guildId !== services.guildId ||
@@ -39,16 +39,16 @@ export const colorThemeCommand: Command<ColorServices | undefined> = {
     const theme = interaction.options.getString("theme", true).trim().toLowerCase();
     if (!services || !guild || guild.id !== services.guildId
       || !interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
-      await interaction.reply({ content: "This theme is unavailable or you lack administrator permission.", flags: MessageFlags.Ephemeral });
+      await interaction.reply("This theme is unavailable or you lack administrator permission.");
       return;
     }
     if (applying) {
-      await interaction.reply({ content: "A theme change is already in progress.", flags: MessageFlags.Ephemeral });
+      await interaction.reply("A theme change is already in progress.");
       return;
     }
     applying = true;
     try {
-      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      await interaction.deferReply();
       const result = await applyTheme(guild, services, theme, interaction.user.id);
       await interaction.editReply({ content: result, allowedMentions: { parse: [] } });
     } finally {
@@ -60,6 +60,41 @@ export const colorThemeCommand: Command<ColorServices | undefined> = {
 function matches(role: Role, colors: RoleColors) {
   return role.colors.primaryColor === colors.primaryColor && role.colors.secondaryColor === colors.secondaryColor
     && role.colors.tertiaryColor === colors.tertiaryColor;
+}
+
+function themeColors(theme: ColorTheme, id: string): RoleColors | undefined {
+  const values = theme.colors?.[id];
+  if (!["gradient", "single"].includes(theme.type) || !Array.isArray(values)
+    || values.length !== (theme.type === "gradient" ? 2 : 1)
+    || values.some(value => typeof value !== "string" || !/^#[0-9a-f]{6}$/i.test(value) || value === "#000000")) return;
+  return {
+    primaryColor: parseInt(values[0]!.slice(1), 16),
+    secondaryColor: values[1] ? parseInt(values[1].slice(1), 16) : null,
+    tertiaryColor: null,
+  };
+}
+
+export async function currentTheme(guild: Guild, services?: ColorServices): Promise<string> {
+  if (guild.id !== services?.guildId) return "N/A";
+  if (applying) return "Updating…";
+  const filter = { guildId: guild.id };
+  const [roles, records, themes] = await Promise.all([
+    guild.roles.fetch(),
+    services.defaults.find(filter, { timeoutMS: 3000 }).toArray(),
+    services.themes.find(filter, { timeoutMS: 3000 }).toArray(),
+  ]);
+  if (!records.length) return "Unavailable";
+  if (records.every(({ roleId, defaultColorValue }) => {
+    const role = roles.get(roleId);
+    return role && matches(role, { primaryColor: defaultColorValue, secondaryColor: null, tertiaryColor: null });
+  })) return "Default";
+  const active = themes.find(theme => typeof theme.name === "string" && theme.name.trim() && theme.name.length <= 100
+    && theme.colors && Object.keys(theme.colors).length === records.length && records.every(({ roleId }) => {
+      const role = roles.get(roleId);
+      const colors = themeColors(theme, roleId);
+      return role && colors && matches(role, colors);
+    }));
+  return active?.name ?? "Custom or mixed";
 }
 
 async function applyTheme(guild: Guild, { defaults, themes }: ColorServices, key: string, userId: string) {
@@ -86,16 +121,8 @@ async function applyTheme(guild: Guild, { defaults, themes }: ColorServices, key
       return `Missing or invalid default color for role ${id}. Check the MongoDB snapshot. No colors changed.`;
     }
     if (!role || role.managed || role.tags?.botId) return `Role ${id} is missing or managed. No colors changed.`;
-    const colors: RoleColors = { primaryColor: original, secondaryColor: null, tertiaryColor: null };
-    if (theme) {
-      const values = theme.colors[id];
-      if (!Array.isArray(values) || values.length !== (theme.type === "gradient" ? 2 : 1)
-        || values.some(value => typeof value !== "string" || !/^#[0-9a-f]{6}$/i.test(value) || value === "#000000")) {
-        return `Invalid theme colors for ${role.name}. No colors changed.`;
-      }
-      colors.primaryColor = parseInt(values[0]!.slice(1), 16);
-      if (values[1]) colors.secondaryColor = parseInt(values[1].slice(1), 16);
-    }
+    const colors = theme ? themeColors(theme, id) : { primaryColor: original, secondaryColor: null, tertiaryColor: null };
+    if (!colors) return `Invalid theme colors for ${role.name}. No colors changed.`;
     if (matches(role, colors)) continue;
     if (!role.editable) blocked.push(role.name);
     changes.push({ role, colors });

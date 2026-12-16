@@ -63,7 +63,7 @@ const client = new Client({
 });
 
 if (services.roleColors) {
-  await seedThemes(services.roleColors, true).catch(() => {
+  await seedThemes(services.roleColors, { initial: true }).catch(() => {
     console.warn("Could not initialize role themes. Run npm run seed:role-themes to retry.");
   });
 }

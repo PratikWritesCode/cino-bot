@@ -13,45 +13,49 @@ div{overflow:auto;border-radius:14px}
 table{width:100%;min-width:960px;background:#292a30;border-collapse:collapse;text-align:left}
 td,th{padding:12px 20px;border-bottom:1px solid #ffffff12;width:25%}
 th{background:#373840}
+th:first-child{background:#174d3b;color:#f5fff9;box-shadow:inset 0 -3px #f85b65}
+td:first-child{background:#ffffff05}
+td:first-child b::after{content:"";display:block;margin-top:6px;height:4px;border-radius:4px;background:linear-gradient(90deg,var(--a),var(--b))}
+td:first-child b{display:inline-block;min-width:fit-content}
 b{background:linear-gradient(90deg,var(--a),var(--b));background-clip:text;color:transparent}
 code{display:block;margin-top:4px;color:#b7bac6;font-size:12px}
 </style>
 <main>
 <small>FILM CORD / 22 ROLES</small>
 <h1>Role colors</h1>
-<p>Original snapshot and three gradient palettes, ordered from Owner to Popcorn Club.</p>
+<p>Snow white fades into winter blues, frosted pine and holly red, with warm touches of candlelight and spiced orange.</p>
 <div><table>
-<thead><tr><th>Default</th><th>Christmas</th><th>Neon Noir</th><th>Golden Hour</th></tr></thead>
+<thead><tr><th>❄ Christmas</th><th>Default</th><th>Neon Noir</th><th>Golden Hour</th></tr></thead>
 <tbody></tbody>
 </table></div>
 </main>
 <script>
-const rows = `a9c9ff fff2fe ff67df fff6ce ffa34d fff4cd ff394f Owner
-a9c9ff 97faff e2a3ff ffcc9c f78dac 5bea99 ffe38c Co Owner
-6c0ef0 a36aff 56ebff b291ff f983ad 22d594 f1ffbc Community Administrator
-1193f0 44caff 617fff 7edfed 7295ea 59baff bff9ff Community Moderator
-9e6bff e698ff 859aff ff9fce c79bfd ff5779 ffb9d8 Events Team
-aa3b3b ff907c ff5daa ffa283 e57791 ff8796 ffd69b Guest of Honour
-2dd961 58ec85 cbea67 8ad697 e4db77 32c991 a8ef80 Server Partner
-d2407f d5ffff 63bfff fff2e6 85dafe 70d4ff f5ffff ✧ Diamond Patron
-acef07 ffe875 ff9e41 fff2a6 eba33f ffb436 fff6a8 ◈ Gold Patron
-818386 90949c b5b9c4 999592 bcb7b1 90949c b5b9c4 Muted
-ac0f0f ff456b ffb352 ff515e ffd362 ff4056 ffd84e Film Cord Legend
-6a1bd8 987aff f78afa d598ed ff989c 98cfff f8faff Critically Acclaimed
-ec195e ff529b c57aff ff736a ffbc99 ff5064 fff1e3 Screen Icon
-88d63a cafa52 52f9b1 e9ed76 ffaa54 88eb72 ffe176 Top Binger
-3dd4b7 3bffc4 48a6ff 73ded1 eadf92 48d4b4 caffed Fan Favorite
-fad592 ffe485 ff95bd ffe8b4 ffad76 f7ba67 fff1c6 Binge Mode
-cc4f18 ff7362 ff57b8 ff8556 ffd175 f34d68 ff9a67 Screen Regular
-87f8ab b1ffaf 41e6cd c8e385 ffe19a a2f6ec 76baff Episode In
-08925e 36dba9 80f5ef 67b99d b6e091 39c78c 9beb79 Popcorn Ready
-d4843d ffb866 ff748b f7a755 ffe393 fa727a ffd3ba First Watch
-369876 53f2cf 48bada 81cbb2 cede83 4dcba3 bbf8d8 Lobby Guest
-4cadd0 56dafa 758dff f5bd77 f98f79 ffe6a3 ff9670 Popcorn Club`;
+const rows = `a9c9ff fff2fe ff67df fff6ce ffa34d fffafa ff3547 Owner
+a9c9ff 97faff e2a3ff ffcc9c f78dac f7fffb 18ce74 Co Owner
+6c0ef0 a36aff 56ebff b291ff f983ad ff394d ffe7e9 Community Administrator
+1193f0 44caff 617fff 7edfed 69a4ff 549eff f4fcff Community Moderator
+9e6bff e698ff 859aff ff9fce c79bfd ff5260 ffffff Events Team
+aa3b3b ff907c ff5daa ffa283 e57791 ffeff1 ff626b Guest of Honour
+2dd961 58ec85 cbea67 8ad697 e4db77 39cf88 eefff5 Server Partner
+d2407f d5ffff 63bfff fff2e6 85dafe ffffff 65d5ff ✧ Diamond Patron
+acef07 ffe875 ff9e41 fff2a6 ffbd32 fff4bd fffbed ◈ Gold Patron
+818386 90949c b5b9c4 999592 bcb7b1 939da2 c0c8cc Muted
+ac0f0f ff456b ffb352 ff515e ffd362 ff4252 ffd45a Film Cord Legend
+6a1bd8 987aff f78afa d598ed ff989c effaff 9aafff Critically Acclaimed
+ec195e ff529b c57aff ff736a ffbc99 fffafa ff455c Screen Icon
+88d63a cafa52 52f9b1 e9ed76 ffaa54 f6fff9 46db87 Top Binger
+3dd4b7 3bffc4 48a6ff 73ded1 eadf92 e6f6ff 86acff Fan Favorite
+fad592 ffe485 ff95bd ffe8b4 ffad76 fff5b5 ffc339 Binge Mode
+cc4f18 ff7362 ff57b8 ff8556 ffd175 ff4656 fff1f1 Screen Regular
+87f8ab b1ffaf 41e6cd c8e385 86caff 66baff f9fdff Episode In
+08925e 36dba9 80f5ef 67b99d b6e091 24bf76 e1fff0 Popcorn Ready
+d4843d ffb866 ff748b f7a755 ffe393 ff9748 ffe3a0 First Watch
+369876 53f2cf 48bada 81cbb2 cede83 bde8ff ffffff Lobby Guest
+4cadd0 56dafa 758dff f5bd77 f98f79 ffffff 98d7ff Popcorn Club`;
 for (const line of rows.split("\n")) {
   const [original,a,b,c,d,e,f,...name] = line.split(" ");
   const row = document.querySelector("tbody").insertRow();
-  for (const [start,end] of [[original,original],[e,f],[a,b],[c,d]]) {
+  for (const [start,end] of [[e,f],[original,original],[a,b],[c,d]]) {
     const cell = row.insertCell();
     const label = document.createElement("b");
     label.style.setProperty("--a","#"+start);

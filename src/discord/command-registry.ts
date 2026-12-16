@@ -34,7 +34,7 @@ export async function getHelpSections(
   return [
     {
       id: "general", title: "Getting started", emoji: "📘",
-      description: "Check whether Cino Bot is online or open the command guide.", commands: general,
+      description: "View server information, check Cino Bot’s status or open the command guide.", commands: general,
     },
     {
       id: "entertainment", title: "Movies & TV", emoji: "🎬",
