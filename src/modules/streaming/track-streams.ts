@@ -54,7 +54,12 @@ export function trackStreams(client: Client, config: StreamingConfig, store: Ses
       if (current) {
         const points = await store.closeSession(current._id, now, config.dayKey);
         active.delete(userId);
-        if (name) announce?.(`${name} ended their stream after \`${formatDuration(now - current.startedAt)}\` and earned \`${points} pts\``);
+        if (name) {
+          const duration = now - current.startedAt;
+          announce?.(duration > 3_600_000 && points > 0
+            ? `${name} ended their stream after \`${formatDuration(duration)}\` and earned \`${points} pts\``
+            : `${name} stopped streaming.`);
+        }
       }
       if (live) {
         const record: StreamSession = { _id: id, guildId: config.guildId, userId, channelId: live.channelId,

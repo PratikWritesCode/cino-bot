@@ -107,7 +107,7 @@ Start screen sharing in a configured channel. Solo streams qualify. On stream en
 
 MongoDB stores session timestamps in `stream_sessions` and finalizes session points and day totals in one transaction on close. On reconnect or restart, Cino checks active shares. A matching channel and voice session can bridge a known outage of up to five minutes. Otherwise, it closes at the recorded disconnect time when available. An open session with an unknown cutoff is retained with status `review`, and any current share starts tracking automatically.
 
-Set `STREAM_UPDATE_CHANNEL_ID` to a text channel in `ECONOMY_GUILD_ID` to enable announcements. Give the bot **View Channel** and **Send Messages** in that channel. It posts the live announcement and a recap showing the points credited when the stream ends. The weekly recap highlights up to three hosts from the most recently completed Monday–Sunday week and skips weeks with no points.
+Set `STREAM_UPDATE_CHANNEL_ID` to a text channel in `ECONOMY_GUILD_ID` to enable announcements. Give the bot **View Channel** and **Send Messages** in that channel. It announces when a stream starts and stops. The stop message includes duration and points only when that session lasted more than one hour and earned points. The weekly recap highlights up to three hosts from the most recently completed Monday–Sunday week and skips weeks with no points.
 
 ## Schedule movie nights
 
