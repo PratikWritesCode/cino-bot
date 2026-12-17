@@ -40,12 +40,15 @@ export async function watchlistActivity(
   const count = members.length;
   const kind = title.mediaType === "movie" ? "movie" : "show";
   const note = count ? `**${count}** other ${count === 1 ? "member has" : "members have"} also saved this ${kind}.` : "";
-  const components = count ? [new ActionRowBuilder<ButtonBuilder>().addComponents(matchButton(title, user.id, "View who"))] : [];
+  const details = new ButtonBuilder().setStyle(ButtonStyle.Secondary)
+    .setLabel("View details").setCustomId(`${watchlistPrefix}details:${title.mediaType}:${title.id}`);
+  const matches = count ? [matchButton(title, user.id, "View who")] : [];
+  const buttons = new ActionRowBuilder<ButtonBuilder>().addComponents(details, ...matches);
   const summary = `\`${user.username}\` added **${escapeMarkdown(titleLabel(title)).slice(0, 200)}** to their **${watchlistNames[list]}** list.`;
   void channel.send({
-    content: [summary, note].filter(Boolean).join("\n"), components, allowedMentions: { parse: [] },
+    content: [summary, note].filter(Boolean).join("\n"), components: [buttons], allowedMentions: { parse: [] },
   }).catch((error: unknown) => console.warn("Watchlist announcement failed.", error instanceof Error ? error.message : ""));
-  return { note, components };
+  return { note, components: count ? [new ActionRowBuilder<ButtonBuilder>().addComponents(matches)] : [] };
 }
 
 export async function showMatches(interaction: ButtonInteraction, store: WatchlistStore, title: Reference,

@@ -56,6 +56,8 @@ With `MONGODB_URI` set, **Save to list** appears on movie and TV results. A titl
 
 ### Watchlist activity
 
+Each new announcement includes **View details**. Anyone can open the movie or show privately, watch its trailer when available and use **Save to list**. The picker and confirmation are private in this flow. A new save still creates a public activity post.
+
 New list additions in the server containing channel `1578681132872896576` are announced there without pings. Give Cino **View Channel** and **Send Messages** there. Adding a title to another list counts as a new addition. Repeating a save to the same list does not post again.
 
 The confirmation and announcement show how many other current server members have the same movie or show on any list. **View who** opens a private, paginated list for the person clicking it. The count on a post reflects the time of the save, while the button refreshes membership when clicked.

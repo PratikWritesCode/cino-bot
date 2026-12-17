@@ -23,12 +23,15 @@ export async function handleWatchlistInteraction(
   interaction: ButtonInteraction | StringSelectMenuInteraction,
   { watchlistStore, getTitleSummary, getTitleDetails, findLetterboxdUrl }: WatchlistServices & Pick<EntertainmentServices, "findLetterboxdUrl">,
 ): Promise<void> {
+  const [action, listOrType, pageOrType, id, matchPage] = interaction.customId.slice(watchlistPrefix.length).split(":");
+  const fromActivity = action === "details" && interaction.isButton();
+  const visibility = fromActivity || interaction.message.flags.has(MessageFlags.Ephemeral)
+    ? { flags: MessageFlags.Ephemeral as const } : {};
   if (!watchlistStore) {
-    await interaction.reply(embedMessage("⚠️ Watchlists unavailable", watchlistUnavailable));
+    await interaction.reply({ ...embedMessage("⚠️ Watchlists unavailable", watchlistUnavailable), ...visibility });
     return;
   }
 
-  const [action, listOrType, pageOrType, id, matchPage] = interaction.customId.slice(watchlistPrefix.length).split(":");
   if (action === "matches" && interaction.isButton()) {
     const title = titleReference(listOrType, pageOrType);
     const page = Number(matchPage);
@@ -42,19 +45,20 @@ export async function handleWatchlistInteraction(
   if (action === "open" && interaction.isButton()) {
     const title = titleReference(listOrType, pageOrType);
     if (!title) {
-      await interaction.reply(embedMessage("⚠️ Title unavailable", "Try opening the movie or TV show again."));
+      await interaction.reply({ ...embedMessage("⚠️ Title unavailable", "Try opening the movie or TV show again."), ...visibility });
       return;
     }
     const name = interaction.message.embeds[0]?.title;
     await interaction.reply({
       ...embedMessage("📌 Save to a list", name ? `Choose a list for **${name}**.` : "Choose a list for this title."),
       components: [createWatchlistMenu(title.mediaType, title.id)],
+      ...visibility,
       allowedMentions: { parse: [] },
     });
     return;
   }
 
-  if (interaction.message.interactionMetadata?.user.id !== interaction.user.id) {
+  if (!fromActivity && interaction.message.interactionMetadata?.user.id !== interaction.user.id) {
     await interaction.reply({
       ...embedMessage("🔒 List controls", "Only the person who opened this menu can use its controls."),
       flags: MessageFlags.Ephemeral,
@@ -62,14 +66,14 @@ export async function handleWatchlistInteraction(
     return;
   }
 
-  if (action === "view" && interaction.isStringSelectMenu()) {
-    const reference = selectedTitle(interaction);
+  if (fromActivity || (action === "view" && interaction.isStringSelectMenu())) {
+    const reference = interaction.isButton() ? titleReference(listOrType, pageOrType) : selectedTitle(interaction);
     if (!reference) {
-      await interaction.reply(embedMessage("⚠️ Title unavailable", "Choose another title from the list."));
+      await interaction.reply({ ...embedMessage("⚠️ Title unavailable", "Choose another title from the list."), ...visibility });
       return;
     }
 
-    await interaction.deferReply();
+    await interaction.deferReply(visibility);
     const title = await getTitleDetails(reference.mediaType, reference.id);
     if (!title) {
       await interaction.editReply(embedMessage("⚠️ Title unavailable", "TMDB no longer lists this title."));
