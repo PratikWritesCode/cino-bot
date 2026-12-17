@@ -74,8 +74,8 @@ test("recovery resumes short known gaps, closes long gaps at cutoff and flags un
   client.emit(Events.VoiceStateUpdate, live, { ...live, streaming: false });
   await setImmediate();
   assert.equal(close.mock.callCount(), 3);
-  assert.equal(announcements.length, 1);
-  assert.match(announcements[0]!, /55 min.*25 pts/);
+  assert.deepEqual(close.mock.calls[2]?.arguments.slice(0, 2), ["short", now]);
+  assert.deepEqual(announcements, ["`short` stopped streaming."]);
 });
 
 test("weekly, monthly, and lifetime points include legacy and duration rewards", () => {
