@@ -13,7 +13,7 @@ div{overflow:auto;border-radius:14px}
 table{width:100%;min-width:960px;background:#292a30;border-collapse:collapse;text-align:left}
 td,th{padding:12px 20px;border-bottom:1px solid #ffffff12;width:25%}
 th{background:#373840}
-th:first-child{background:#174d3b;color:#f5fff9;box-shadow:inset 0 -3px #f85b65}
+th:first-child{background:#174d3b;color:#f5fff9;box-shadow:inset 0 -3px #83efb1}
 td:first-child{background:#ffffff05}
 td:first-child b::after{content:"";display:block;margin-top:6px;height:4px;border-radius:4px;background:linear-gradient(90deg,var(--a),var(--b))}
 td:first-child b{display:inline-block;min-width:fit-content}
@@ -23,35 +23,35 @@ code{display:block;margin-top:4px;color:#b7bac6;font-size:12px}
 <main>
 <small>FILM CORD / 22 ROLES</small>
 <h1>Role colors</h1>
-<p>Snow white fades into winter blues, frosted pine and holly red, with warm touches of candlelight and spiced orange.</p>
+<p>Christmas pairs emerald green for Owner, glacier blue for Community Moderator and snow white for Events Team.</p>
 <div><table>
 <thead><tr><th>❄ Christmas</th><th>Default</th><th>Neon Noir</th><th>Golden Hour</th></tr></thead>
 <tbody></tbody>
 </table></div>
 </main>
 <script>
-const rows = `a9c9ff fff2fe ff67df fff6ce ffa34d fffafa ff3547 Owner
-a9c9ff 97faff e2a3ff ffcc9c f78dac f7fffb 18ce74 Co Owner
-6c0ef0 a36aff 56ebff b291ff f983ad ff394d ffe7e9 Community Administrator
-1193f0 44caff 617fff 7edfed 69a4ff 549eff f4fcff Community Moderator
-9e6bff e698ff 859aff ff9fce c79bfd ff5260 ffffff Events Team
-aa3b3b ff907c ff5daa ffa283 e57791 ffeff1 ff626b Guest of Honour
-2dd961 58ec85 cbea67 8ad697 e4db77 39cf88 eefff5 Server Partner
-d2407f d5ffff 63bfff fff2e6 85dafe ffffff 65d5ff ✧ Diamond Patron
-acef07 ffe875 ff9e41 fff2a6 ffbd32 fff4bd fffbed ◈ Gold Patron
-818386 90949c b5b9c4 999592 bcb7b1 939da2 c0c8cc Muted
-ac0f0f ff456b ffb352 ff515e ffd362 ff4252 ffd45a Film Cord Legend
-6a1bd8 987aff f78afa d598ed ff989c effaff 9aafff Critically Acclaimed
-ec195e ff529b c57aff ff736a ffbc99 fffafa ff455c Screen Icon
-88d63a cafa52 52f9b1 e9ed76 ffaa54 f6fff9 46db87 Top Binger
-3dd4b7 3bffc4 48a6ff 73ded1 eadf92 e6f6ff 86acff Fan Favorite
-fad592 ffe485 ff95bd ffe8b4 ffad76 fff5b5 ffc339 Binge Mode
-cc4f18 ff7362 ff57b8 ff8556 ffd175 ff4656 fff1f1 Screen Regular
-87f8ab b1ffaf 41e6cd c8e385 86caff 66baff f9fdff Episode In
-08925e 36dba9 80f5ef 67b99d b6e091 24bf76 e1fff0 Popcorn Ready
-d4843d ffb866 ff748b f7a755 ffe393 ff9748 ffe3a0 First Watch
-369876 53f2cf 48bada 81cbb2 cede83 bde8ff ffffff Lobby Guest
-4cadd0 56dafa 758dff f5bd77 f98f79 ffffff 98d7ff Popcorn Club`;
+const rows = `a9c9ff fff2fe ff67df fff6ce ffa34d 00ce68 78ff89 Owner
+a9c9ff 97faff e2a3ff ffcc9c f78dac 42f596 12bd66 Co Owner
+6c0ef0 a36aff 56ebff b291ff f983ad 19c875 86f6a2 Community Administrator
+1193f0 44caff 617fff 7edfed 7295ea 5095ff 79dbff Community Moderator
+9e6bff e698ff 859aff ff9fce c79bfd ffffff dceeff Events Team
+aa3b3b ff907c ff5daa ffa283 e57791 f5ffff 79adff Guest of Honour
+2dd961 58ec85 cbea67 8ad697 e4db77 91eaca eafff7 Server Partner
+d2407f d5ffff 63bfff fff2e6 85dafe ffffff 67daff ✧ Diamond Patron
+acef07 ffe875 ff9e41 fff2a6 eba33f befae5 7ac6ff ◈ Gold Patron
+818386 90949c b5b9c4 999592 bcb7b1 91a6bb c2d1db Muted
+ac0f0f ff456b ffb352 ff515e ffd362 60b4ff ffffff Film Cord Legend
+6a1bd8 987aff f78afa d598ed ff989c d5fff1 70dfb5 Critically Acclaimed
+ec195e ff529b c57aff ff736a ffbc99 f3faff 799dff Screen Icon
+88d63a cafa52 52f9b1 e9ed76 ffaa54 8be5ff 8ff0c2 Top Binger
+3dd4b7 3bffc4 48a6ff 73ded1 eadf92 b8deff f7fcff Fan Favorite
+fad592 ffe485 ff95bd ffe8b4 ffad76 70e1b3 dcfff6 Binge Mode
+cc4f18 ff7362 ff57b8 ff8556 ffd175 6ea9fa 91e2ff Screen Regular
+87f8ab b1ffaf 41e6cd c8e385 ffe19a e1faff 85caff Episode In
+08925e 36dba9 80f5ef 67b99d b6e091 aff1d1 7dd5ed Popcorn Ready
+d4843d ffb866 ff748b f7a755 ffe393 86b5f5 e2f2ff First Watch
+369876 53f2cf 48bada 81cbb2 cede83 d6fff5 8adbbd Lobby Guest
+4cadd0 56dafa 758dff f5bd77 f98f79 f5fbff a0c8f2 Popcorn Club`;
 for (const line of rows.split("\n")) {
   const [original,a,b,c,d,e,f,...name] = line.split(" ");
   const row = document.querySelector("tbody").insertRow();

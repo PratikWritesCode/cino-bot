@@ -22,7 +22,8 @@ export interface SavedTitle extends TitleSummary {
 }
 
 export interface WatchlistStore {
-  save(userId: string, list: Watchlist, title: TitleSummary): Promise<void>;
+  save(userId: string, list: Watchlist, title: TitleSummary): Promise<boolean>;
+  otherSavers(userId: string, mediaType: MediaType, id: number): Promise<string[]>;
   remove(userId: string, list: Watchlist, mediaType: MediaType, id: number): Promise<boolean>;
   count(userId: string, list: Watchlist): Promise<number>;
   list(userId: string, list: Watchlist, offset: number, limit: number): Promise<SavedTitle[]>;

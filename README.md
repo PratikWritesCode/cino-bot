@@ -26,8 +26,8 @@ Cino Bot is a TypeScript Discord bot for movie and TV lookups, trailers, regiona
 | `/help` | Browse commands by category or use `command:recommend` for a specific command. The **Help** button on `/ping` opens the guide. |
 | `/ping` | Check that the bot is online. |
 | `/serverinfo` | Show public server details and counts. The configured guild shows the theme matching its current role colors. Other servers show N/A. |
-| `/movie title:Arrival` | Show movie details, cast, a trailer, and watch listings when available. |
-| `/tv title:Severance` | Show series details, cast, a trailer, and watch listings when available. |
+| `/movie title:Arrival` | Choose a movie by title and release year or submit the title directly. |
+| `/tv title:Severance` | Choose a TV show by title and premiere year or submit the title directly. |
 | `/trending` | Browse this week's top 20 trending movies on TMDB, 10 per page. Use `type:tv` for TV shows or `period:today` for daily rankings. Pick a title from the dropdown to open its details. |
 | `/recommend` | Browse up to 15 movie recommendations from TMDB, five per page. Use `type:tv` for TV shows, `genre` for a genre, or `taste` for filters like `Korean mystery under two hours, no horror`. Pick a title to open its details. |
 | `/favourites`, `/watching`, `/wishlist`, `/watched` | Show your list in the channel. Use the optional `user` field to view someone else's list. |
@@ -53,6 +53,12 @@ Cino Bot is a TypeScript Discord bot for movie and TV lookups, trailers, regiona
 Watch listings show availability in the United States. This product uses the TMDB API but is not endorsed or certified by TMDB. Watch listings are provided by JustWatch.
 
 With `MONGODB_URI` set, **Save to list** appears on movie and TV results. A title can be in Favourites and one of Currently watching, Wishlist, or Watched. Choosing a new viewing status moves the title automatically. Lists, pickers, and save confirmations are public, and only the person who opens a menu can use its controls. Bots connected to the same MongoDB database share watchlists. On startup, the bot copies existing watchlists into `film_cord.watchlist_titles`, keyed by `userId:mediaType:tmdbId`.
+
+### Watchlist activity
+
+New list additions in the server containing channel `1578681132872896576` are announced there without pings. Give Cino **View Channel** and **Send Messages** there. Adding a title to another list counts as a new addition. Repeating a save to the same list does not post again.
+
+The confirmation and announcement show how many other current server members have the same movie or show on any list. **View who** opens a private, paginated list for the person clicking it. The count on a post reflects the time of the save, while the button refreshes membership when clicked.
 
 ## Enable Cine Coins
 

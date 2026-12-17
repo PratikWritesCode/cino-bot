@@ -5,7 +5,8 @@ import {
 } from "discord.js";
 import type { Command } from "../../discord/command.js";
 import { createEmbed } from "../../helpers/create-embed.js";
-import type { EntertainmentServices, TitleDiscovery } from "../entertainment/services/title-search.js";
+import { respondWithTitles } from "../entertainment/commands/title-autocomplete.js";
+import { resolveTitle, type EntertainmentServices, type TitleDiscovery } from "../entertainment/services/title-search.js";
 import type { MovieNightConfig } from "./config.js";
 import { cancelMovieNightAnnouncement, isDiscordError } from "./lifecycle.js";
 import { movieNightAnnouncement, movieNightEventUrl, movieNightFilmEmbed, movieNightFilmLinks, movieNightFilmName, movieNightPrefix } from "./messages.js";
@@ -116,10 +117,7 @@ async function previewSchedule(interaction: ChatInputCommandInteraction, service
     await interaction.editReply("Enter a movie title of up to 100 characters or choose a search suggestion.");
     return;
   }
-  const titles = await Promise.all(queries.map((query) => {
-    const id = /^tmdb:(\d{1,10})$/.exec(query)?.[1];
-    return id ? services.getTitleDetails("movie", Number(id)) : services.searchTitle("movie", query);
-  }));
+  const titles = await Promise.all(queries.map(query => resolveTitle(services, "movie", query)));
   if (titles.some((title) => title === null)) {
     await interaction.editReply("One of those movies could not be found. Check the title or choose a search suggestion.");
     return;
@@ -163,17 +161,7 @@ export async function autocompleteMovieNight(interaction: AutocompleteInteractio
       const events = await services.store.findUpcoming(services.guildId, query.slice(0, 100));
       await interaction.respond(events.map((event) => ({ name: `${event.name} · ${event.localStart}`.slice(0, 100), value: event._id })));
     } else {
-      if (query.length < 2 || query.length > 100) {
-        await interaction.respond([]);
-        return;
-      }
-      const titles = await services.searchMovieSuggestions(query).catch((error: unknown) => {
-        console.warn("Movie night title suggestions unavailable.", error instanceof Error ? error.message : "");
-        return [];
-      });
-      await interaction.respond(titles.length ? titles.slice(0, 25).map((title) => ({
-        name: `${title.name}${title.year ? ` (${title.year})` : ""}`.slice(0, 100), value: `tmdb:${title.id}`,
-      })) : [{ name: `Search on submit: ${query}`.slice(0, 100), value: query }]);
+      await respondWithTitles(interaction, query.length > 100 ? "" : query, services.searchMovieSuggestions);
     }
   } catch (error) {
     console.warn("Movie night autocomplete failed.", error instanceof Error ? error.message : "");

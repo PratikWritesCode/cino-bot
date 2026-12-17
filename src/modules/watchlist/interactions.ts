@@ -5,6 +5,7 @@ import type { EntertainmentServices, MediaType } from "../entertainment/services
 import { isWatchlist, watchlistNames, watchlistUnavailable, type WatchlistServices } from "./watchlist.js";
 import { createWatchlistMenu, titleLabel, watchlistPrefix } from "./components.js";
 import { renderWatchlist } from "./commands.js";
+import { showMatches, watchlistActivity } from "./activity.js";
 
 function titleReference(mediaType: string | undefined, value: string | undefined): { mediaType: MediaType; id: number } | null {
   const id = Number(value);
@@ -27,7 +28,17 @@ export async function handleWatchlistInteraction(
     return;
   }
 
-  const [action, listOrType, pageOrType, id] = interaction.customId.slice(watchlistPrefix.length).split(":");
+  const [action, listOrType, pageOrType, id, matchPage] = interaction.customId.slice(watchlistPrefix.length).split(":");
+  if (action === "matches" && interaction.isButton()) {
+    const title = titleReference(listOrType, pageOrType);
+    const page = Number(matchPage);
+    if (!title || !id || !/^\d{17,20}$/.test(id) || !Number.isSafeInteger(page) || page < 0) {
+      await interaction.reply({ content: "This title is unavailable.", flags: MessageFlags.Ephemeral });
+      return;
+    }
+    await showMatches(interaction, watchlistStore, title, id, page);
+    return;
+  }
   if (action === "open" && interaction.isButton()) {
     const title = titleReference(listOrType, pageOrType);
     if (!title) {
@@ -115,11 +126,15 @@ export async function handleWatchlistInteraction(
 
   await interaction.deferUpdate();
   const title = await getTitleSummary(reference.mediaType, reference.id);
-  await watchlistStore.save(viewerId, list, title);
+  const added = await watchlistStore.save(viewerId, list, title);
+  const activity = added && interaction.guild
+    ? await watchlistActivity(interaction.guild, watchlistStore, interaction.user, list, title)
+    : undefined;
+  const saved = `Saved **${escapeMarkdown(titleLabel(title)).slice(0, 200)}** to <@${viewerId}>'s **${watchlistNames[list]}**.`;
   await interaction.editReply({
-    ...embedMessage("✅ Title saved", `Saved **${escapeMarkdown(titleLabel(title)).slice(0, 200)}** to <@${viewerId}>'s **${watchlistNames[list]}**.`),
+    ...embedMessage("✅ Title saved", [saved, activity?.note].filter(Boolean).join("\n\n")),
     content: null,
-    components: [],
+    components: activity?.components ?? [],
     allowedMentions: { parse: [] },
   });
 }

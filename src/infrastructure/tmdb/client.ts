@@ -218,16 +218,40 @@ export function createTmdbClient(token: string): EntertainmentServices & TitleDi
     }
   };
 
-  return {
-    searchTitle,
-    async searchMovieSuggestions(query) {
-      // Leave time for the Discord autocomplete callback after the TMDB request.
-      const { results } = await search("movie", query, 1, 1800);
-      return results.flatMap((result) => {
-        const title = result && summarizeTitle(result, "movie");
+  const suggestionCache = new Map<string, { expires: number; titles: TitleSummary[] }>();
+  const pending = new Map<string, Promise<TitleSummary[]>>();
+  let retryAfter = 0;
+
+  async function suggestions(mediaType: MediaType, query: string): Promise<TitleSummary[]> {
+    const key = mediaType + ":" + query.toLowerCase();
+    const cached = suggestionCache.get(key);
+    if (cached && cached.expires > Date.now()) return cached.titles;
+    const existing = pending.get(key);
+    if (existing) return existing;
+    if (Date.now() < retryAfter || pending.size >= 8) return [];
+
+    // Slow results can still serve a later interaction from cache.
+    const lookup = search(mediaType, query, 1, 3000).then(({ results }) => {
+      const titles = results.flatMap(result => {
+        const title = result && summarizeTitle(result, mediaType);
         return title ? [title] : [];
       });
-    },
+      suggestionCache.delete(key);
+      if (suggestionCache.size >= 200) suggestionCache.delete(suggestionCache.keys().next().value!);
+      suggestionCache.set(key, { expires: Date.now() + 5 * 60_000, titles });
+      return titles;
+    }).catch((error: unknown) => {
+      if (Date.now() >= retryAfter) retryAfter = Date.now() + 10_000;
+      throw error;
+    }).finally(() => pending.delete(key));
+    pending.set(key, lookup);
+    return lookup;
+  }
+
+  return {
+    searchTitle,
+    searchMovieSuggestions: query => suggestions("movie", query),
+    searchTvSuggestions: query => suggestions("tv", query),
     async getTrendingTitles(mediaType, period) {
       const operation = `TMDB trending ${mediaType}`;
       const body = await request(`trending/${mediaType}/${period}`, {}, operation) as SearchPage | null;

@@ -6,6 +6,7 @@ import { handleShopPurchase, shopPurchasePrefix } from "../modules/economy/comma
 import { economyCommands } from "../modules/economy/index.js";
 import { autocompleteRecommendationGenre, handleRecommendationInteraction, recommendationPrefix } from "../modules/entertainment/commands/recommend.js";
 import { handleTrendingPage, handleTrendingPicker, trendingPrefix } from "../modules/entertainment/commands/trending.js";
+import { respondWithTitles } from "../modules/entertainment/commands/title-autocomplete.js";
 import { TitleServiceUnavailableError } from "../modules/entertainment/services/title-search.js";
 import { helpMenuId } from "../modules/help/help-button.js";
 import { handleHelpInteraction } from "../modules/help/index.js";
@@ -21,6 +22,11 @@ export async function handleInteraction(
   services: CommandServices,
 ): Promise<void> {
   if (interaction.isAutocomplete()) {
+    if (interaction.commandName === "movie" || interaction.commandName === "tv") {
+      const lookup = interaction.commandName === "movie" ? services.searchMovieSuggestions : services.searchTvSuggestions;
+      await respondWithTitles(interaction, interaction.options.getFocused().trim(), lookup);
+      return;
+    }
     if (interaction.commandName === colorThemeCommand.data.name) await autocompleteTheme(interaction, services.roleColors);
     if (interaction.commandName === "recommend") await autocompleteRecommendationGenre(interaction);
     if (interaction.commandName === movieNightCommand.data.name) await autocompleteMovieNight(interaction, services.movieNight);

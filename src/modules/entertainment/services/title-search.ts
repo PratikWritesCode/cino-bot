@@ -67,7 +67,40 @@ export interface EntertainmentServices {
 
 export interface TitleDiscovery {
   searchMovieSuggestions(query: string): Promise<TitleSummary[]>;
+  searchTvSuggestions(query: string): Promise<TitleSummary[]>;
   searchCandidates(query: string): Promise<TitleSummary[]>;
   getTitleSummary(mediaType: MediaType, id: number): Promise<TitleSummary>;
   getTitleDetails(mediaType: MediaType, id: number): Promise<TitleResult | null>;
+}
+
+let nextSuggestionWarning = 0;
+
+export async function titleChoices(query: string, lookup: TitleDiscovery["searchMovieSuggestions"], budgetMs: number) {
+  if (query.length < 2 || query.length > 200) return [];
+  let timer: NodeJS.Timeout | undefined;
+  const titles = budgetMs <= 0 ? [] : await Promise.race([
+    lookup(query).catch((error: unknown) => {
+      if (Date.now() >= nextSuggestionWarning) {
+        nextSuggestionWarning = Date.now() + 30_000;
+        console.warn("Title suggestions unavailable.", error instanceof Error ? error.message : "");
+      }
+      return [];
+    }),
+    new Promise<TitleSummary[]>(resolve => { timer = setTimeout(() => resolve([]), budgetMs); }),
+  ]).finally(() => clearTimeout(timer));
+  if (!titles.length) {
+    return query.length <= 100 ? [{ name: `Search on submit: ${query}`.slice(0, 100), value: query }] : [];
+  }
+  return titles.slice(0, 25).map(title => {
+    const year = title.year ? ` (${title.year})` : "";
+    return { name: title.name.slice(0, 100 - year.length) + year, value: `tmdb:${title.id}` };
+  });
+}
+
+export function resolveTitle(
+  services: Pick<EntertainmentServices, "searchTitle"> & Pick<TitleDiscovery, "getTitleDetails">,
+  mediaType: MediaType, query: string,
+) {
+  const id = /^tmdb:(\d{1,10})$/.exec(query)?.[1];
+  return id ? services.getTitleDetails(mediaType, Number(id)) : services.searchTitle(mediaType, query);
 }

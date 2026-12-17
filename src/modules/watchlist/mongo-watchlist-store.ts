@@ -67,6 +67,7 @@ export async function createMongoWatchlistStore(client: MongoClient): Promise<Wa
     await importLegacyEntries(database);
   }
   const entries = database.collection<WatchlistEntry>(collectionName);
+  await entries.createIndex({ "title.mediaType": 1, "title.id": 1 });
 
   return {
     async save(userId, list, title) {
@@ -78,12 +79,27 @@ export async function createMongoWatchlistStore(client: MongoClient): Promise<Wa
           watchedAt: { $cond: [{ $eq: ["$status", "watched"] }, "$watchedAt", "$$NOW"] },
         } }]
         : { $set: { title, ...membership(list) } };
+      // Compare membership before this write, even when a repeat save refreshes title metadata.
+      const write = () => entries.findOneAndUpdate(filter, update, {
+        upsert: true, returnDocument: "before", projection: { favourite: 1, status: 1 },
+      });
+      let previous;
       try {
-        await entries.updateOne(filter, update, { upsert: true });
+        previous = await write();
       } catch (error) {
         if (!(error instanceof MongoServerError) || error.code !== 11000) throw error;
-        await entries.updateOne(filter, update);
+        previous = await write();
       }
+      return list === "favourites" ? !previous?.favourite : previous?.status !== list;
+    },
+
+    async otherSavers(userId, mediaType, id) {
+      const rows = await entries.find({
+        "title.mediaType": mediaType, "title.id": id,
+        $or: [{ favourite: true }, { status: { $in: ["watching", "wishlist", "watched"] } }],
+      }).project<{ _id: string }>({ _id: 1 }).toArray();
+      // One entry per user and title, even when it is also a favourite.
+      return rows.map(row => row._id.split(":")[0]!).filter(value => value !== userId && /^\d{17,20}$/.test(value)).sort();
     },
 
     async remove(userId, list, mediaType, id) {
