@@ -15,11 +15,12 @@ export function createWatchlistButton(mediaType: MediaType, id: number) {
     .setStyle(ButtonStyle.Secondary);
 }
 
-export function createWatchlistMenu(mediaType: MediaType, id: number) {
+export function createWatchlistMenu(mediaType: MediaType, id: number, existing: Watchlist[]) {
   return new ActionRowBuilder<ButtonBuilder>().addComponents(watchlists.map((list) =>
     new ButtonBuilder()
       .setCustomId(`${watchlistPrefix}save:${list}:${mediaType}:${id}`)
       .setLabel(watchlistNames[list])
+      .setDisabled(existing.includes(list))
       .setStyle(ButtonStyle.Secondary),
   ));
 }

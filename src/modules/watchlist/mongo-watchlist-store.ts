@@ -11,6 +11,14 @@ interface WatchlistEntry {
 }
 
 const collectionName = "watchlist_titles";
+const membershipProjection = { favourite: 1, status: 1 };
+
+function listsFor(entry: WatchlistEntry | null): Watchlist[] {
+  const lists: Watchlist[] = [];
+  if (entry?.favourite) lists.push("favourites");
+  if (entry?.status) lists.push(entry.status);
+  return lists;
+}
 
 function membership(list: Watchlist) {
   return list === "favourites" ? { favourite: true as const } : { status: list };
@@ -70,6 +78,12 @@ export async function createMongoWatchlistStore(client: MongoClient): Promise<Wa
   await entries.createIndex({ "title.mediaType": 1, "title.id": 1 });
 
   return {
+    async memberships(userId, mediaType, id) {
+      return listsFor(await entries.findOne(
+        { _id: `${userId}:${mediaType}:${id}` }, { projection: membershipProjection },
+      ));
+    },
+
     async save(userId, list, title) {
       const filter = { _id: `${userId}:${title.mediaType}:${title.id}` };
       const update = list === "watched"
@@ -81,7 +95,7 @@ export async function createMongoWatchlistStore(client: MongoClient): Promise<Wa
         : { $set: { title, ...membership(list) } };
       // Compare membership before this write, even when a repeat save refreshes title metadata.
       const write = () => entries.findOneAndUpdate(filter, update, {
-        upsert: true, returnDocument: "before", projection: { favourite: 1, status: 1 },
+        upsert: true, returnDocument: "before", projection: membershipProjection,
       });
       let previous;
       try {
@@ -90,7 +104,7 @@ export async function createMongoWatchlistStore(client: MongoClient): Promise<Wa
         if (!(error instanceof MongoServerError) || error.code !== 11000) throw error;
         previous = await write();
       }
-      return list === "favourites" ? !previous?.favourite : previous?.status !== list;
+      return listsFor(previous);
     },
 
     async otherSavers(userId, mediaType, id) {

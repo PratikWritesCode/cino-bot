@@ -2,7 +2,7 @@ import { escapeMarkdown, MessageFlags, type ButtonInteraction, type StringSelect
 import { embedMessage } from "../../helpers/create-embed.js";
 import { renderTitleReply } from "../entertainment/embeds/title-embed.js";
 import type { EntertainmentServices, MediaType } from "../entertainment/services/title-search.js";
-import { isWatchlist, watchlistNames, watchlistUnavailable, type WatchlistServices } from "./watchlist.js";
+import { isWatchlist, watchlistNames, watchlistUnavailable, type Watchlist, type WatchlistServices } from "./watchlist.js";
 import { createWatchlistMenu, titleLabel, watchlistPrefix } from "./components.js";
 import { renderWatchlist } from "./commands.js";
 import { showMatches, watchlistActivity } from "./activity.js";
@@ -12,6 +12,10 @@ function titleReference(mediaType: string | undefined, value: string | undefined
   return (mediaType === "movie" || mediaType === "tv") && Number.isSafeInteger(id) && id > 0
     ? { mediaType, id }
     : null;
+}
+
+function listLabels(lists: Watchlist[]) {
+  return lists.map(list => `**${watchlistNames[list]}**`).join(" and ");
 }
 
 function selectedTitle(interaction: StringSelectMenuInteraction) {
@@ -48,11 +52,14 @@ export async function handleWatchlistInteraction(
       await interaction.reply({ ...embedMessage("⚠️ Title unavailable", "Try opening the movie or TV show again."), ...visibility });
       return;
     }
+    await interaction.deferReply(visibility);
+    const existing = await watchlistStore.memberships(interaction.user.id, title.mediaType, title.id);
     const name = interaction.message.embeds[0]?.title;
-    await interaction.reply({
-      ...embedMessage("📌 Save to a list", name ? `Choose a list for **${name}**.` : "Choose a list for this title."),
-      components: [createWatchlistMenu(title.mediaType, title.id)],
-      ...visibility,
+    const label = name ? `**${name}**` : "this title";
+    const notice = existing.length ? `\n\nAlready in your ${listLabels(existing)}.` : "";
+    await interaction.editReply({
+      ...embedMessage("📌 Save to a list", `Choose a list for ${label}.${notice}`),
+      components: [createWatchlistMenu(title.mediaType, title.id, existing)],
       allowedMentions: { parse: [] },
     });
     return;
@@ -130,13 +137,26 @@ export async function handleWatchlistInteraction(
 
   await interaction.deferUpdate();
   const title = await getTitleSummary(reference.mediaType, reference.id);
-  const added = await watchlistStore.save(viewerId, list, title);
-  const activity = added && interaction.guild
+  const previous = await watchlistStore.save(viewerId, list, title);
+  const label = `**${escapeMarkdown(titleLabel(title)).slice(0, 200)}**`;
+  if (previous.includes(list)) {
+    await interaction.editReply({
+      ...embedMessage("ℹ️ Already saved", `${label} is already in your ${listLabels(previous)}.`),
+      content: null, components: [], allowedMentions: { parse: [] },
+    });
+    return;
+  }
+  const activity = interaction.guild
     ? await watchlistActivity(interaction.guild, watchlistStore, interaction.user, list, title)
     : undefined;
-  const saved = `Saved **${escapeMarkdown(titleLabel(title)).slice(0, 200)}** to <@${viewerId}>'s **${watchlistNames[list]}**.`;
+  const from = previous.find(item => item !== "favourites");
+  const saved = from && list !== "favourites"
+    ? `Moved ${label} from **${watchlistNames[from]}** to **${watchlistNames[list]}**.`
+    : `Saved ${label} to <@${viewerId}>'s **${watchlistNames[list]}**.`;
+  const retained = previous.filter(item => item === "favourites" || list === "favourites");
+  const notice = retained.length ? `Already in your ${listLabels(retained)}.` : undefined;
   await interaction.editReply({
-    ...embedMessage("✅ Title saved", [saved, activity?.note].filter(Boolean).join("\n\n")),
+    ...embedMessage("✅ Title saved", [saved, notice, activity?.note].filter(Boolean).join("\n\n")),
     content: null,
     components: activity?.components ?? [],
     allowedMentions: { parse: [] },
