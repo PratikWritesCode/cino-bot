@@ -25,6 +25,7 @@ Cino Bot is a TypeScript Discord bot for movie and TV lookups, trailers, regiona
 | --- | --- |
 | `/help` | Browse commands by category or use `command:recommend` for a specific command. The **Help** button on `/ping` opens the guide. |
 | `/ping` | Check that the bot is online. |
+| `/message channel:#announcements message:Movie night starts soon!` | Administrators can post plain text (2,000 characters) or set `embed:True` for an embed (4,096 characters, optional `title`). Use `\n` for line breaks. Cino needs permission to view and send messages in the channel or thread, plus Embed Links for embeds. Mentions do not ping. |
 | `/serverinfo` | Show public server details and counts. The configured guild shows the theme matching its current role colors. Other servers show N/A. |
 | `/movie title:Arrival` | Choose a movie by title and release year or submit the title directly. |
 | `/tv title:Severance` | Choose a TV show by title and premiere year or submit the title directly. |

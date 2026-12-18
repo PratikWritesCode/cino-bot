@@ -1,4 +1,5 @@
-import type { BaseInteraction } from "discord.js";
+import { PermissionFlagsBits, type BaseInteraction } from "discord.js";
+import { messageCommand } from "../modules/general/commands/message.js";
 import { economyCommands, economyCurrencyName, getEconomyCurrencyEmoji, type EconomyServices } from "../modules/economy/index.js";
 import { entertainmentCommands, type EntertainmentServices } from "../modules/entertainment/index.js";
 import { generalCommands } from "../modules/general/index.js";
@@ -30,6 +31,7 @@ const general = [createHelpCommand(getHelpSections), ...generalCommands];
 
 export const commands: readonly Command<CommandServices>[] = [
   ...general,
+  messageCommand,
   ...entertainmentCommands,
   ...watchlistCommands,
 ];
@@ -43,7 +45,8 @@ export async function getHelpSections(
   return [
     {
       id: "general", title: "Getting started", emoji: "📘",
-      description: "View server information, check Cino Bot’s status or open the command guide.", commands: general,
+      description: "View server information, check Cino Bot’s status or open the command guide.",
+      commands: interaction.memberPermissions?.has(PermissionFlagsBits.Administrator) ? [...general, messageCommand] : general,
     },
     {
       id: "entertainment", title: "Movies & TV", emoji: "🎬",
