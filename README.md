@@ -126,7 +126,7 @@ With `MONGODB_URI` configured, run `npm run register:global:prod` for `/trivia` 
 - `/trivia play` opens a public question. Everyone can see the result, but only the player who started the game can answer or select **Next question**. Each correct answer earns 10 trivia points. Running the command again resumes an unanswered question, even after a restart.
 - `/trivia stats` shows attempts, correct answers and points. `/trivia leaderboard` ranks the top ten by points, then fewer attempts and user ID.
 
-The 128 on-demand questions are separate from Daily Trivia. Each member gets each question once, with no cooldown. When a player finishes the bank, they must wait for new questions. MongoDB stores progress in `film_cord.trivia_players`. Playing does not change the Cine Coins wallet.
+Both games focus on widely watched movies and TV shows. Daily Trivia covers 64 films and 64 series, with three questions per title. The separate on-demand bank contains 64 movie questions and 64 TV questions. Each member gets each question once, with no cooldown. When a player finishes the bank, they must wait for new questions. MongoDB stores progress in `film_cord.trivia_players`. Playing does not change the Cine Coins wallet.
 
 ### Daily Trivia
 
