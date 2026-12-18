@@ -38,7 +38,7 @@ const watchlistStore = mongoClient
 
 const configuredGuild = optionalEnv("ECONOMY_GUILD_ID");
 const services = {
-  trivia: mongoClient && configuredGuild === triviaGuildId ? triviaStore(mongoClient) : undefined,
+  trivia: mongoClient ? triviaStore(mongoClient) : undefined,
   roleColors: configuredGuild && mongoClient
     ? colorStore(mongoClient, configuredGuild)
     : undefined,
@@ -65,7 +65,7 @@ const client = new Client({
   },
 });
 
-if (services.trivia) scheduleTrivia(client, services.trivia);
+if (services.trivia && configuredGuild === triviaGuildId) scheduleTrivia(client, services.trivia);
 
 if (services.roleColors) {
   await seedThemes(services.roleColors, { initial: true }).catch(() => {

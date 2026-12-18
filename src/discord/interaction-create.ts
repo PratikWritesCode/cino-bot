@@ -15,10 +15,9 @@ import { movieNightPrefix } from "../modules/movie-night/messages.js";
 import { handleStreamLeaderboardPage, streamCommand, streamLeaderboardPrefix } from "../modules/streaming/stream-command.js";
 import { watchlistPrefix } from "../modules/watchlist/components.js";
 import { handleWatchlistInteraction } from "../modules/watchlist/interactions.js";
-import { guildId as triviaGuildId } from "../modules/trivia/store.js";
-import { answerTrivia, dailyTriviaCommand, triviaPrefix } from "../modules/trivia/trivia.js";
-import { handlePlayButton, playPrefix, triviaCommand } from "../modules/trivia/play.js";
-import { commandsByName, getHelpSections, type CommandServices } from "./command-registry.js";
+import { answerTrivia, triviaPrefix } from "../modules/trivia/trivia.js";
+import { handlePlayButton, playPrefix } from "../modules/trivia/play.js";
+import { commandsByName, getHelpSections, triviaCommandsForGuild, type CommandServices } from "./command-registry.js";
 
 export async function handleInteraction(
   interaction: Interaction,
@@ -69,8 +68,8 @@ export async function handleInteraction(
       return;
     }
 
-    const trivia = [triviaCommand, dailyTriviaCommand].find(command => command.data.name === interaction.commandName);
-    if (trivia && services.trivia && interaction.guildId === triviaGuildId) {
+    const trivia = triviaCommandsForGuild(interaction.guildId).find(command => command.data.name === interaction.commandName);
+    if (trivia && services.trivia) {
       await trivia.execute(interaction, services.trivia);
       return;
     }

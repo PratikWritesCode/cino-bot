@@ -21,6 +21,11 @@ export type CommandServices = EntertainmentServices & WatchlistServices & {
   movieNight?: MovieNightServices;
 };
 
+export function triviaCommandsForGuild(guildId: string | null) {
+  if (!guildId) return [];
+  return guildId === triviaGuildId ? [triviaCommand, dailyTriviaCommand] : [triviaCommand];
+}
+
 const general = [createHelpCommand(getHelpSections), ...generalCommands];
 
 export const commands: readonly Command<CommandServices>[] = [
@@ -56,9 +61,11 @@ export async function getHelpSections(
       commands: economyCommands,
       compactSubcommands: true,
     }] : []),
-    ...(trivia && interaction.guildId === triviaGuildId ? [{
-      id: "trivia", title: "Trivia", emoji: "🎯", description: "Play anytime for 10 points per correct answer or join Daily Trivia at 8 PM India time for 100 Cine Coins.",
-      commands: [triviaCommand, dailyTriviaCommand], compactSubcommands: true,
+    ...(trivia && interaction.guildId ? [{
+      id: "trivia", title: "Trivia", emoji: "🎯", description: interaction.guildId === triviaGuildId
+        ? "Play anytime for 10 points per correct answer or join Daily Trivia at 8 PM India time for 100 Cine Coins."
+        : "Play for 10 points per correct answer and view the global trivia leaderboard.",
+      commands: triviaCommandsForGuild(interaction.guildId), compactSubcommands: true,
     }] : []),
     ...(streaming && streaming.guildId === interaction.guildId ? [{
       id: "streaming", title: "Movie hosting", emoji: "🎥",

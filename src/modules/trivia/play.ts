@@ -1,10 +1,10 @@
 import {
-  ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, SlashCommandBuilder,
+  ActionRowBuilder, ButtonBuilder, ButtonStyle, InteractionContextType, MessageFlags, SlashCommandBuilder,
   type ButtonInteraction, type ChatInputCommandInteraction,
 } from "discord.js";
 import type { Command } from "../../discord/command.js";
 import { createEmbed } from "../../helpers/create-embed.js";
-import { guildId, triviaPoints, type TriviaStore } from "./store.js";
+import { triviaPoints, type TriviaStore } from "./store.js";
 import { renderQuestion } from "./trivia.js";
 
 export const playPrefix = "cino:play-trivia:";
@@ -22,7 +22,7 @@ async function play(interaction: ChatInputCommandInteraction | ButtonInteraction
 }
 
 export async function handlePlayButton(interaction: ButtonInteraction, store?: TriviaStore) {
-  if (!store || interaction.guildId !== guildId || interaction.user.bot) {
+  if (!store || !interaction.guildId || interaction.user.bot) {
     await interaction.reply({ content: "Trivia is unavailable here.", flags: MessageFlags.Ephemeral });
     return;
   }
@@ -53,7 +53,7 @@ export async function handlePlayButton(interaction: ButtonInteraction, store?: T
 }
 
 export const triviaCommand: Command<TriviaStore> = {
-  data: new SlashCommandBuilder().setName("trivia").setDescription("Play movie and TV trivia for points.")
+  data: new SlashCommandBuilder().setContexts(InteractionContextType.Guild).setName("trivia").setDescription("Play movie and TV trivia for points.")
     .addSubcommand(sub => sub.setName("play").setDescription("Start or resume a public question worth 10 trivia points."))
     .addSubcommand(sub => sub.setName("stats").setDescription("View your trivia points and answer counts."))
     .addSubcommand(sub => sub.setName("leaderboard").setDescription("See the top ten players by trivia points.")),

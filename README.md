@@ -121,7 +121,7 @@ Cino needs **View Channel**, **Send Messages**, and **Embed Links** in the sched
 
 ## Trivia
 
-Film Cord has two separate games. Register both with `npm run register-guild:prod` after deploying.
+With `MONGODB_URI` configured, run `npm run register:global:prod` for `/trivia` and `npm run register-guild:prod` for Film Cord's `/dailytrivia`. On-demand trivia progress and rankings are shared across servers.
 
 - `/trivia play` opens a public question. Everyone can see the result, but only the player who started the game can answer or select **Next question**. Each correct answer earns 10 trivia points. Running the command again resumes an unanswered question, even after a restart.
 - `/trivia stats` shows attempts, correct answers and points. `/trivia leaderboard` ranks the top ten by points, then fewer attempts and user ID.
@@ -132,7 +132,7 @@ The 128 on-demand questions are separate from Daily Trivia. Each member gets eac
 
 Daily answer feedback stays private. Correct answers also post the player's username and reward in Cino Feed (`1578681132872896576`) without pinging them or revealing their choice. Give Cino **View Channel** and **Send Messages** there.
 
-Film Cord (`ECONOMY_GUILD_ID=882468775922917407`) uses the existing `MONGODB_URI`. Give Cino **View Channel**, **Read Message History**, **Send Messages** and **Embed Links** in `1583376130772045864`. Run `npm run register-guild:prod` once to register the guild commands.
+Film Cord (`ECONOMY_GUILD_ID=882468775922917407`) uses the existing `MONGODB_URI`. Give Cino **View Channel**, **Read Message History**, **Send Messages** and **Embed Links** in `1583376130772045864`. Only Film Cord hosts the scheduled daily question.
 
 At 8 PM India time, Cino posts one unused movie or TV question from the 384 prompts in `src/modules/trivia/questions.ts`. Keep `trivia_rounds` permanently. Cino checks question IDs and prompt text (ignoring case, spacing and punctuation) against this history. When the bank runs out, Cino logs a warning and pauses until new questions are deployed. Members get one attempt until the next 8 PM. Feedback is private and a correct answer earns 100 Cine Coins. Expired buttons reject attempts. Restarting resumes the current round and skips missed, expired days.
 

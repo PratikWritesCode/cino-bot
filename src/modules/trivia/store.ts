@@ -26,7 +26,7 @@ export type Round = NonNullable<ReturnType<typeof dailyQuestion>> & {
   leaseUntil?: Date;
 };
 
-// Only Film Cord runs trivia. Keep the score and balance on the same wallet.
+// Only Film Cord hosts the daily question. Keep the score and balance on the same wallet.
 type TriviaWallet = WalletDocument & {
   trivia?: { lastDay: number; answered: number; correct: number; lastChoice: number };
 };
