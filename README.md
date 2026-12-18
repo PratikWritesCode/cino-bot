@@ -119,6 +119,28 @@ Set `MOVIE_NIGHT_CHANNEL_ID` to the schedule text channel in `ECONOMY_GUILD_ID`.
 
 Cino needs **View Channel**, **Send Messages**, and **Embed Links** in the schedule channel, plus **Create Events**, **View Channel**, and **Connect** in each hosting voice channel. Staff can ping the Movie Night role manually. Staff who start or manage bot-created events directly in Discord need **Manage Events** in the hosting channel.
 
+## Trivia
+
+Film Cord has two separate games. Register both with `npm run register-guild:prod` after deploying.
+
+- `/trivia play` opens a public question. Everyone can see the result, but only the player who started the game can answer or select **Next question**. Each correct answer earns 10 trivia points. Running the command again resumes an unanswered question, even after a restart.
+- `/trivia stats` shows attempts, correct answers and points. `/trivia leaderboard` ranks the top ten by points, then fewer attempts and user ID.
+
+The 128 on-demand questions are separate from Daily Trivia. Each member gets each question once, with no cooldown. When a player finishes the bank, they must wait for new questions. MongoDB stores progress in `film_cord.trivia_players`. Playing does not change the Cine Coins wallet.
+
+### Daily Trivia
+
+Daily answer feedback stays private. Correct answers also post the player's username and reward in Cino Feed (`1578681132872896576`) without pinging them or revealing their choice. Give Cino **View Channel** and **Send Messages** there.
+
+Film Cord (`ECONOMY_GUILD_ID=882468775922917407`) uses the existing `MONGODB_URI`. Give Cino **View Channel**, **Read Message History**, **Send Messages** and **Embed Links** in `1583376130772045864`. Run `npm run register-guild:prod` once to register the guild commands.
+
+At 8 PM India time, Cino posts one unused movie or TV question from the 384 prompts in `src/modules/trivia/questions.ts`. Keep `trivia_rounds` permanently. Cino checks question IDs and prompt text (ignoring case, spacing and punctuation) against this history. When the bank runs out, Cino logs a warning and pauses until new questions are deployed. Members get one attempt until the next 8 PM. Feedback is private and a correct answer earns 100 Cine Coins. Expired buttons reject attempts. Restarting resumes the current round and skips missed, expired days.
+
+- `/dailytrivia stats` shows your daily attempts, correct answers and Cine Coins earned.
+- `/dailytrivia leaderboard` shows the top ten by correct daily answers. Fewer attempts break ties, then user ID.
+
+MongoDB stores each question, shuffled choices and Discord message ID in `film_cord.trivia_rounds`. The `trivia` field in `film_cord.economy_global_wallets` tracks totals and the last attempt in the same update as the reward.
+
 ## Role colors
 
 Edit `src/modules/role-colors/palettes.ts` and run `npm run sync:role-themes` to sync all presets to the production guild in `.env`. Each preset uses either one color per role or two for gradients. Sync replaces the colors and type for matching keys, including manual Atlas color edits, and creates missing presets. It preserves saved defaults, custom names and database-only themes.

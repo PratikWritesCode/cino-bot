@@ -15,6 +15,8 @@ import { createStreamStore } from "./modules/streaming/stream-store.js";
 import { createStreamUpdates } from "./modules/streaming/stream-updates.js";
 import { trackStreams } from "./modules/streaming/track-streams.js";
 import { createMongoWatchlistStore } from "./modules/watchlist/mongo-watchlist-store.js";
+import { guildId as triviaGuildId, triviaStore } from "./modules/trivia/store.js";
+import { scheduleTrivia } from "./modules/trivia/trivia.js";
 
 const token = requireEnv("DISCORD_TOKEN");
 const streamingConfig = readStreamingConfig();
@@ -34,10 +36,11 @@ const watchlistStore = mongoClient
     })
   : undefined;
 
-const colorGuild = optionalEnv("ECONOMY_GUILD_ID");
+const configuredGuild = optionalEnv("ECONOMY_GUILD_ID");
 const services = {
-  roleColors: colorGuild && mongoClient
-    ? colorStore(mongoClient, colorGuild)
+  trivia: mongoClient && configuredGuild === triviaGuildId ? triviaStore(mongoClient) : undefined,
+  roleColors: configuredGuild && mongoClient
+    ? colorStore(mongoClient, configuredGuild)
     : undefined,
   ...tmdb,
   findLetterboxdUrl,
@@ -61,6 +64,8 @@ const client = new Client({
     activities: [{ type: ActivityType.Watching, name: "Film Cord" }],
   },
 });
+
+if (services.trivia) scheduleTrivia(client, services.trivia);
 
 if (services.roleColors) {
   await seedThemes(services.roleColors, { initial: true }).catch(() => {

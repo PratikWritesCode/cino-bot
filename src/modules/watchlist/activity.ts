@@ -6,7 +6,8 @@ import type { MediaType, TitleSummary } from "../entertainment/services/title-se
 import { titleLabel, watchlistPrefix } from "./components.js";
 import { watchlistNames, type Watchlist, type WatchlistStore } from "./watchlist.js";
 
-const channelId = "1578681132872896576";
+import { cinoFeedChannelId as channelId } from "../../discord/cino-feed.js";
+
 const pageSize = 20;
 type Reference = { mediaType: MediaType; id: number };
 

@@ -15,6 +15,9 @@ import { movieNightPrefix } from "../modules/movie-night/messages.js";
 import { handleStreamLeaderboardPage, streamCommand, streamLeaderboardPrefix } from "../modules/streaming/stream-command.js";
 import { watchlistPrefix } from "../modules/watchlist/components.js";
 import { handleWatchlistInteraction } from "../modules/watchlist/interactions.js";
+import { guildId as triviaGuildId } from "../modules/trivia/store.js";
+import { answerTrivia, dailyTriviaCommand, triviaPrefix } from "../modules/trivia/trivia.js";
+import { handlePlayButton, playPrefix, triviaCommand } from "../modules/trivia/play.js";
 import { commandsByName, getHelpSections, type CommandServices } from "./command-registry.js";
 
 export async function handleInteraction(
@@ -38,7 +41,11 @@ export async function handleInteraction(
 
   try {
     if (!interaction.isChatInputCommand()) {
-      if (interaction.customId.startsWith(watchlistPrefix)) {
+      if (interaction.isButton() && interaction.customId.startsWith(playPrefix)) {
+        await handlePlayButton(interaction, services.trivia);
+      } else if (interaction.isButton() && interaction.customId.startsWith(triviaPrefix)) {
+        await answerTrivia(interaction, services.trivia);
+      } else if (interaction.customId.startsWith(watchlistPrefix)) {
         await handleWatchlistInteraction(interaction, services);
       } else if (interaction.customId.startsWith(recommendationPrefix)) {
         await handleRecommendationInteraction(interaction, services);
@@ -62,6 +69,11 @@ export async function handleInteraction(
       return;
     }
 
+    const trivia = [triviaCommand, dailyTriviaCommand].find(command => command.data.name === interaction.commandName);
+    if (trivia && services.trivia && interaction.guildId === triviaGuildId) {
+      await trivia.execute(interaction, services.trivia);
+      return;
+    }
     if (interaction.commandName === colorThemeCommand.data.name) {
       await colorThemeCommand.execute(interaction, services.roleColors);
       return;

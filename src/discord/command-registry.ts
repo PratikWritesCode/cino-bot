@@ -9,8 +9,12 @@ import { watchlistCommands } from "../modules/watchlist/commands.js";
 import type { WatchlistServices } from "../modules/watchlist/watchlist.js";
 import type { Command } from "./command.js";
 import type { ColorServices } from "../modules/role-colors/store.js";
+import { guildId as triviaGuildId, type TriviaStore } from "../modules/trivia/store.js";
+import { dailyTriviaCommand } from "../modules/trivia/trivia.js";
+import { triviaCommand } from "../modules/trivia/play.js";
 
 export type CommandServices = EntertainmentServices & WatchlistServices & {
+  trivia?: TriviaStore;
   roleColors?: ColorServices;
   economy?: EconomyServices;
   streaming?: StreamingServices;
@@ -28,7 +32,7 @@ export const commands: readonly Command<CommandServices>[] = [
 export const commandsByName = new Map(commands.map((command) => [command.data.name, command]));
 
 export async function getHelpSections(
-  { economy, streaming, movieNight }: Pick<CommandServices, "economy" | "streaming" | "movieNight">,
+  { economy, streaming, movieNight, trivia }: Pick<CommandServices, "economy" | "streaming" | "movieNight" | "trivia">,
   interaction: BaseInteraction,
 ): Promise<HelpSections> {
   return [
@@ -51,6 +55,10 @@ export async function getHelpSections(
       description: "Earn coins, hunt for loot, buy gear, and see the global leaderboards.",
       commands: economyCommands,
       compactSubcommands: true,
+    }] : []),
+    ...(trivia && interaction.guildId === triviaGuildId ? [{
+      id: "trivia", title: "Trivia", emoji: "🎯", description: "Play anytime for 10 points per correct answer or join Daily Trivia at 8 PM India time for 100 Cine Coins.",
+      commands: [triviaCommand, dailyTriviaCommand], compactSubcommands: true,
     }] : []),
     ...(streaming && streaming.guildId === interaction.guildId ? [{
       id: "streaming", title: "Movie hosting", emoji: "🎥",
