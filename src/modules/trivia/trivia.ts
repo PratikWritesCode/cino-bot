@@ -8,6 +8,7 @@ import { createEmbed } from "../../helpers/create-embed.js";
 import { channelId, guildId, reward, roundDay, roundStart, type Round, type TriviaStore } from "./store.js";
 
 export const triviaPrefix = "cino:trivia:";
+const dailyTriviaRoleId = "1543826500086669322";
 const letters = ["A", "B", "C", "D"];
 
 export function renderQuestion(round: Pick<Round, "choices" | "prompt">, prefix: string, title: string, rules: string, footer: string) {
@@ -58,7 +59,10 @@ async function publish(client: Client<true>, store: TriviaStore, day: number) {
   const previous = retry ? await findPost(channel, day) : undefined;
   if (roundDay(Date.now()) !== day) return;
   const message = previous ?? await channel.send({
-    ...questionPost(round), nonce: `trivia-${day}`, enforceNonce: true, allowedMentions: { parse: [] },
+    ...questionPost(round),
+    content: `<@&${dailyTriviaRoleId}>`,
+    allowedMentions: { parse: [], roles: [dailyTriviaRoleId] },
+    nonce: `trivia-${day}`, enforceNonce: true,
   });
   await store.rounds.updateOne({ _id: day }, { $set: { messageId: message.id }, $unset: { leaseUntil: "" } });
 }
